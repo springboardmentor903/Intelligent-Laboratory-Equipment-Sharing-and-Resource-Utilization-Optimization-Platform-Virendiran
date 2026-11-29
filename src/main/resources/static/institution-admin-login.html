@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Institution Administrator sign in | Lab Resource Platform</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/workspace.css" />
+</head>
+<body class="workspace-page">
+  <main class="admin-wrap">
+    <div class="dashboard-kicker"><span></span> INSTITUTION ADMINISTRATION</div>
+    <h1>Institution Administrator sign in</h1>
+    <p class="dashboard-intro">Sign in with the Gmail/email and password for your Institution Administrator account.</p>
+    <section class="admin-panel">
+      <form id="institution-admin-login-form">
+        <label for="institution-admin-login-email">Institution Administrator Gmail / email</label>
+        <div class="admin-key-row">
+          <input id="institution-admin-login-email" name="email" type="email" autocomplete="username" placeholder="you@gmail.com" required />
+          <input id="institution-admin-login-password" name="password" type="password" autocomplete="current-password" placeholder="Password" required />
+          <button class="primary-link" type="submit">Sign in</button>
+        </div>
+      </form>
+      <p id="institution-admin-login-message" class="admin-message" role="status" aria-live="polite"></p>
+      <p class="admin-message"><a href="/index.html">Researcher / Student sign in</a> · <a href="/admin.html">System Administrator sign in</a></p>
+    </section>
+  </main>
+  <script src="/institution-admin-login.js?v=1" defer></script>
+</body>
+</html>

@@ -7,11 +7,12 @@
   <link rel="stylesheet" href="/styles.css" />
   <link rel="stylesheet" href="/workspace.css" />
   <link rel="stylesheet" href="/bookings.css" />
+  <link rel="stylesheet" href="/waitlist.css" />
 </head>
 <body class="workspace-page">
   <header class="workspace-nav">
     <a class="brand" href="/dashboard.html">Lab Resource Platform</a>
-    <div class="nav-right"><a class="nav-admin" href="/dashboard.html">Equipment</a><a class="nav-admin" href="/monitoring.html">Equipment status</a><span class="nav-user" id="nav-user"></span><button class="outline-button" id="logout">Sign out</button></div>
+    <div class="nav-right"><a class="nav-admin" href="/dashboard.html">Equipment</a><a class="nav-admin" href="/monitoring.html">Equipment status</a><a class="nav-admin" href="/my-waitlist.html">My Waitlist</a><a class="nav-admin" href="/approvals.html" id="approvals-link" hidden>Approvals</a><span class="nav-user" id="nav-user"></span><button class="outline-button" id="logout">Sign out</button></div>
   </header>
   <main class="dashboard-wrap booking-wrap">
     <div class="dashboard-kicker"><span></span> EQUIPMENT SCHEDULING</div>
@@ -25,7 +26,7 @@
       </div>
       <p class="booking-message" id="calendar-message" role="status"></p>
       <div class="calendar-scroll"><div id="calendar" class="calendar-grid" role="grid"></div></div>
-      <div class="calendar-legend"><span><i class="pending"></i>Pending approval</span><span><i class="confirmed"></i>Confirmed</span><span><i class="inuse"></i>In use</span></div>
+      <div class="calendar-legend"><span><i class="pending"></i>Pending approval</span><span><i class="confirmed"></i>Confirmed</span><span><i class="inuse"></i>In use</span><span><i class="held"></i>Reserved for Waitlist</span></div>
     </section>
     <section class="booking-panel booking-form-panel">
       <div class="section-heading"><h2>Request a booking</h2><span id="selected-equipment-label"></span></div>
@@ -33,9 +34,19 @@
         <label>Start time<input id="booking-start" type="datetime-local" required /></label>
         <label>End time<input id="booking-end" type="datetime-local" required /></label>
         <label class="purpose-field">Purpose<textarea id="booking-purpose" maxlength="1000" rows="2" required placeholder="What will you use this equipment for?"></textarea></label>
+        <fieldset class="repeat-booking"><legend><label><input id="repeat-enabled" type="checkbox" /> Repeat booking</label></legend>
+          <div id="repeat-fields" hidden>
+            <label>Frequency<select id="repeat-frequency"><option value="DAILY">Daily</option><option value="WEEKLY">Weekly</option></select></label>
+            <label>Every<input id="repeat-interval" type="number" min="1" max="30" value="1" /></label>
+            <fieldset id="repeat-weekdays" hidden><legend>Repeat on</legend><label><input type="checkbox" value="1" /> Mon</label><label><input type="checkbox" value="2" /> Tue</label><label><input type="checkbox" value="3" /> Wed</label><label><input type="checkbox" value="4" /> Thu</label><label><input type="checkbox" value="5" /> Fri</label><label><input type="checkbox" value="6" /> Sat</label><label><input type="checkbox" value="7" /> Sun</label></fieldset>
+            <label>Until<input id="repeat-until" type="date" /></label><small>Time zone: <span id="repeat-timezone">Asia/Kolkata</span>. Limit: 52 occurrences.</small>
+            <div id="repeat-preview" aria-live="polite"></div>
+          </div>
+        </fieldset>
         <button class="primary-link" id="booking-submit" type="submit">Submit booking request</button>
       </form>
       <p class="booking-message" id="form-message" role="status" aria-live="polite"></p>
+      <div id="suggestions" class="booking-suggestions" aria-live="polite"></div>
     </section>
     <section class="booking-panel">
       <div class="section-heading"><h2>My bookings</h2><label class="filter-field"><span>Status</span><select id="status-select"><option value="">All statuses</option><option>PENDING_APPROVAL</option><option>CONFIRMED</option><option>IN_USE</option><option>COMPLETED</option><option>CANCELLED</option><option>NO_SHOW</option></select></label></div>
@@ -44,7 +55,7 @@
     </section>
     <dialog id="booking-details" class="booking-dialog"><button class="dialog-close" id="close-details" aria-label="Close">×</button><div id="details-content"></div></dialog>
   </main>
-  <script src="/shared-ui.js?v=1" defer></script>
+  <script src="/shared-ui.js?v=2" defer></script>
   <script src="/bookings.js?v=2" defer></script>
 </body>
 </html>

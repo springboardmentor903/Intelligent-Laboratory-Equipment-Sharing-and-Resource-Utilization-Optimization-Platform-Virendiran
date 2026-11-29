@@ -1,6 +1,8 @@
 package com.labresource.platform.auth;
 
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.beans.factory.annotation.Value;
 import java.sql.*;
 import java.time.*;
 import java.util.*;
@@ -11,44 +13,39 @@ public class BookingService {
     private final PostgresDatabase database;
     private final EquipmentStatusBroadcaster broadcaster;
     private final SharingService sharing;
-    public BookingService(PostgresDatabase database,EquipmentStatusBroadcaster broadcaster,SharingService sharing) { this.database = database;this.broadcaster=broadcaster;this.sharing=sharing; }
+    private final ApplicationEventPublisher events;
+    private final SharedOccupancyService occupancy;
+    private final boolean approvalRequiredByDefault;
+    public BookingService(PostgresDatabase database,EquipmentStatusBroadcaster broadcaster,SharingService sharing,ApplicationEventPublisher events,SharedOccupancyService occupancy,@Value("${app.booking.approval-required:true}")boolean approvalRequiredByDefault) { this.database = database;this.broadcaster=broadcaster;this.sharing=sharing;this.events=events;this.occupancy=occupancy;this.approvalRequiredByDefault=approvalRequiredByDefault; }
 
     public Booking create(User user, BookingRequests.Create request) {
-        if (request == null || request.equipmentId() == null || request.equipmentId() < 1) throw bad("A valid equipmentId is required.");
-        OffsetDateTime start = parse(request.startTime(), "startTime"), end = parse(request.endTime(), "endTime");
-        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        if (!start.isAfter(now)) throw bad("Booking start time must be in the future.");
-        if (!end.isAfter(start)) throw bad("Booking end time must be after start time.");
-        if (Duration.between(start, end).compareTo(Duration.ofHours(MAX_DURATION_HOURS)) > 0) throw bad("Booking duration cannot exceed 8 hours.");
-        String purpose = request.purpose() == null ? "" : request.purpose().trim();
-        if (purpose.isEmpty() || purpose.length() > 1000) throw bad("Purpose is required and must be at most 1000 characters.");
         Booking created;
         try (Connection c = database.open()) {
             c.setAutoCommit(false);
             try {
-                // Lock the equipment row so all booking writers for this equipment serialize before conflict check.
-                String equipmentStatus;
-                try (PreparedStatement p = c.prepareStatement("SELECT status FROM instruments WHERE id=? FOR UPDATE")) {
-                    p.setLong(1, request.equipmentId());
-                    try (ResultSet rs = p.executeQuery()) { if (!rs.next()) throw missing("Equipment not found."); equipmentStatus = rs.getString(1); }
-                }
-                if (!Set.of("AVAILABLE","BOOKED").contains(equipmentStatus.toUpperCase(Locale.ROOT))) throw bad("This equipment is not currently eligible for booking.");
-                if (conflicts(c, request.equipmentId(), start, end, null)) throw new BookingException(409, "This time slot conflicts with an existing booking.");
-                SharingService.ExternalTerms external=sharing.validateExternalBooking(c,user,request.equipmentId(),start,end);
-                boolean approvalRequired = Boolean.parseBoolean(System.getenv().getOrDefault("BOOKING_APPROVAL_REQUIRED", "false"));
-                String status = approvalRequired ? "PENDING_APPROVAL" : "CONFIRMED";
-                long id;
-                try (PreparedStatement p = c.prepareStatement("INSERT INTO bookings(instrument_id,agreement_id,user_id,start_time,end_time,purpose,status) VALUES(?,?,?,?,?,?,?) RETURNING id")) {
-                    p.setLong(1, request.equipmentId());if(external==null)p.setNull(2,Types.BIGINT);else p.setLong(2,external.agreementId());p.setLong(3, user.id()); p.setObject(4, start); p.setObject(5, end); p.setString(6, purpose); p.setString(7, status);
-                    try (ResultSet rs=p.executeQuery()) { rs.next(); id=rs.getLong(1); }
-                }
-                history(c,id,null,status,user.id(),user.name(),"Booking created.");
-                Booking result = find(c,id);
-                c.commit(); created=result;
+                created=createInTransaction(c,user,request,null,"Booking created.",null);
+                c.commit();
             } catch (RuntimeException | SQLException e) { c.rollback(); throw e; }
         } catch (SQLException e) { throw new IllegalStateException("Could not create booking.", e); }
         broadcaster.publish(request.equipmentId());
         return created;
+    }
+
+    public Booking createInTransaction(Connection c,User user,BookingRequests.Create request,Long ignoredWaitlistId,String historyRemark,String recurrenceId)throws SQLException {
+        if(user==null||!Set.of("RESEARCHER_STUDENT","DEPARTMENT_HEAD").contains(user.role()))throw new BookingException(403,"Only researchers/students and department heads may create bookings.");
+        if(request==null||request.equipmentId()==null||request.equipmentId()<1)throw bad("A valid equipmentId is required.");
+        OffsetDateTime start=parse(request.startTime(),"startTime"),end=parse(request.endTime(),"endTime");
+        if(!start.isAfter(OffsetDateTime.now(ZoneOffset.UTC)))throw bad("Booking start time must be in the future.");
+        if(!end.isAfter(start))throw bad("Booking end time must be after start time.");
+        if(Duration.between(start,end).compareTo(Duration.ofHours(MAX_DURATION_HOURS))>0)throw bad("Booking duration cannot exceed 8 hours.");
+        String purpose=request.purpose()==null?"":request.purpose().trim();if(purpose.isEmpty()||purpose.length()>1000)throw bad("Purpose is required and must be at most 1000 characters.");
+        String equipmentStatus;boolean approvalRequired;
+        try(PreparedStatement p=c.prepareStatement("SELECT status,requires_approval FROM instruments WHERE id=? FOR UPDATE")){p.setLong(1,request.equipmentId());try(ResultSet rs=p.executeQuery()){if(!rs.next())throw missing("Equipment not found.");equipmentStatus=rs.getString(1);approvalRequired=rs.getBoolean(2);}}
+        if(!Set.of("AVAILABLE","BOOKED").contains(equipmentStatus.toUpperCase(Locale.ROOT)))throw bad("This equipment is not currently eligible for booking.");
+        if(conflicts(c,request.equipmentId(),start,end,null,ignoredWaitlistId))throw new BookingException(409,"This time slot conflicts with an existing booking or active waitlist hold.");
+        SharingService.ExternalTerms external=sharing.validateExternalBooking(c,user,request.equipmentId(),start,end);String status=approvalRequired||approvalRequiredByDefault?"PENDING_APPROVAL":"CONFIRMED";long id;
+        try(PreparedStatement p=c.prepareStatement("INSERT INTO bookings(instrument_id,agreement_id,user_id,start_time,end_time,purpose,status,recurrence_id) VALUES(?,?,?,?,?,?,?,?) RETURNING id")){p.setLong(1,request.equipmentId());if(external==null)p.setNull(2,Types.BIGINT);else p.setLong(2,external.agreementId());p.setLong(3,user.id());p.setObject(4,start);p.setObject(5,end);p.setString(6,purpose);p.setString(7,status);p.setString(8,recurrenceId);try(ResultSet rs=p.executeQuery()){rs.next();id=rs.getLong(1);}}
+        history(c,id,null,status,user.id(),user.name(),historyRemark==null?"Booking created.":historyRemark);return find(c,id);
     }
 
     public Map<String,Object> mine(User user, String status, int page, int size) {
@@ -60,6 +57,21 @@ public class BookingService {
         } catch(SQLException e){throw new IllegalStateException("Could not load bookings.",e);}
     }
     public List<Booking> pendingApprovals() { return adminBookingQuery("b.status='PENDING_APPROVAL'"); }
+    public List<Booking> pendingApprovals(long institutionId) { return institutionBookingQuery(institutionId,"PENDING_APPROVAL"); }
+    public Map<String,Object> pendingApprovalPage(Long institutionId,Long equipmentId,String from,String to,int page,int size) {
+        int safePage=Math.max(0,page),safeSize=Math.min(100,Math.max(1,size));StringBuilder where=new StringBuilder("b.status='PENDING_APPROVAL'");List<Object> values=new ArrayList<>();
+        if(institutionId!=null){where.append(" AND i.owner_institution_id=?");values.add(institutionId);}if(equipmentId!=null){where.append(" AND b.instrument_id=?");values.add(equipmentId);}
+        if(from!=null&&!from.isBlank()){where.append(" AND b.start_time>=?");values.add(parse(from,"from"));}if(to!=null&&!to.isBlank()){where.append(" AND b.start_time<?");values.add(parse(to,"to"));}
+        String base=" FROM bookings b JOIN instruments i ON i.id=b.instrument_id JOIN users u ON u.id=b.user_id WHERE "+where;
+        try(Connection c=database.open()){long total;try(PreparedStatement count=c.prepareStatement("SELECT COUNT(*)"+base)){bind(count,values);try(ResultSet rs=count.executeQuery()){rs.next();total=rs.getLong(1);}}
+            List<Map<String,Object>> items=new ArrayList<>();try(PreparedStatement p=c.prepareStatement("SELECT "+COLUMNS+",i.asset_tag,(SELECT COUNT(*) FROM bookings series WHERE series.recurrence_id=b.recurrence_id)"+base+" ORDER BY b.start_time LIMIT ? OFFSET ?")){int n=bind(p,values);p.setInt(n++,safeSize);p.setLong(n,(long)safePage*safeSize);try(ResultSet rs=p.executeQuery()){while(rs.next()){Booking b=map(rs);Map<String,Object> item=new LinkedHashMap<>();item.put("id",b.id());item.put("equipmentId",b.equipmentId());item.put("equipmentName",b.equipmentName());item.put("assetTag",rs.getString(20));item.put("requesterName",b.userName());item.put("purpose",b.purpose());item.put("status",b.status());item.put("startTime",b.startTime());item.put("endTime",b.endTime());item.put("recurrenceId",b.recurrenceId());item.put("seriesOccurrences",b.recurrenceId()==null?null:rs.getLong(21));items.add(item);}}}
+            return Map.of("items",items,"page",safePage,"size",safeSize,"totalItems",total,"totalPages",(int)Math.ceil(total/(double)safeSize));
+        }catch(SQLException e){throw new IllegalStateException("Could not load pending approvals.",e);}
+    }
+    private static int bind(PreparedStatement p,List<Object> values)throws SQLException{int n=1;for(Object value:values){if(value instanceof OffsetDateTime time)p.setObject(n++,time);else if(value instanceof Long id)p.setLong(n++,id);else p.setObject(n++,value);}return n;}
+    public List<Booking> institutionBookings(long institutionId) { return institutionBookingQuery(institutionId,null); }
+    public List<Booking> departmentBookings(long userId){try(Connection c=database.open();PreparedStatement p=c.prepareStatement("SELECT "+COLUMNS+" FROM bookings b JOIN instruments i ON i.id=b.instrument_id JOIN users u ON u.id=b.user_id WHERE u.department_id=(SELECT department_id FROM users WHERE id=? AND is_active=TRUE) ORDER BY b.start_time DESC LIMIT 500")){p.setLong(1,userId);try(ResultSet rs=p.executeQuery()){List<Booking> items=new ArrayList<>();while(rs.next())items.add(map(rs));return items;}}catch(SQLException e){throw new IllegalStateException("Could not load department booking history.",e);}}
+    private List<Booking> institutionBookingQuery(long institutionId,String status){String condition="i.owner_institution_id=?"+(status==null?"":" AND b.status=?");String sql="SELECT "+COLUMNS+" FROM bookings b JOIN instruments i ON i.id=b.instrument_id JOIN users u ON u.id=b.user_id WHERE "+condition+" ORDER BY b.start_time";try(Connection c=database.open();PreparedStatement p=c.prepareStatement(sql)){p.setLong(1,institutionId);if(status!=null)p.setString(2,status);try(ResultSet rs=p.executeQuery()){List<Booking> items=new ArrayList<>();while(rs.next())items.add(map(rs));return items;}}catch(SQLException e){throw new IllegalStateException("Could not load institution bookings.",e);}}
     public List<Booking> currentEquipmentUse() {
         return adminBookingQuery("b.status='IN_USE'");
     }
@@ -69,17 +81,38 @@ public class BookingService {
             List<Booking> result=new ArrayList<>();while(rs.next())result.add(map(rs));return result;
         }catch(SQLException e){throw new IllegalStateException("Could not load admin booking data.",e);}
     }
-    public Booking get(long id, User user, boolean manager) { try(Connection c=database.open()){ Booking b=find(c,id); if(!manager&&b.userId()!=user.id())throw missing("Booking not found."); return b;}catch(SQLException e){throw new IllegalStateException(e);} }
+    public Booking get(long id, User user, boolean manager) { try(Connection c=database.open()){ Booking b=find(c,id); boolean scopedManager=manager&&(user==null||(user.institutionId()!=null&&Set.of("INSTITUTION_ADMIN","LAB_MANAGER").contains(user.role())&&ownsEquipment(c,b.equipmentId(),user.institutionId())));if(!scopedManager&&(user==null||b.userId()!=user.id()))throw missing("Booking not found."); return b;}catch(SQLException e){throw new IllegalStateException(e);} }
     public List<BookingHistory> history(long id, User user, boolean manager) { get(id,user,manager); try(Connection c=database.open();PreparedStatement p=c.prepareStatement("SELECT h.id,h.previous_status,h.new_status,h.changed_by_name,h.changed_at,h.remarks FROM booking_history h WHERE h.booking_id=? ORDER BY h.changed_at,h.id")){p.setLong(1,id);try(ResultSet rs=p.executeQuery()){List<BookingHistory> out=new ArrayList<>();while(rs.next())out.add(new BookingHistory(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getObject(5,OffsetDateTime.class),rs.getString(6)));return out;}}catch(SQLException e){throw new IllegalStateException(e);} }
     public Booking cancel(long id, User actor, boolean manager, String reason) { return transition(id,actor,manager,"CANCELLED",reason,"cancel"); }
     public Booking approve(long id, User actor, boolean manager) { if(!manager)throw new BookingException(403,"Manager access is required."); return transition(id,actor,true,"CONFIRMED","Booking approved.","approve"); }
-    public Booking reject(long id, User actor, boolean manager, String reason) { if(!manager)throw new BookingException(403,"Manager access is required."); if(reason==null||reason.isBlank())throw bad("A rejection reason is required."); return transition(id,actor,true,"CANCELLED",reason.trim(),"reject"); }
+    public Booking reject(long id, User actor, boolean manager, String reason) { if(!manager)throw new BookingException(403,"Manager access is required."); if(reason==null||reason.isBlank()||reason.trim().length()>500)throw bad("A rejection reason is required and must not exceed 500 characters."); return transition(id,actor,true,"CANCELLED",reason.trim(),"reject"); }
+    public Map<String,Object> decideSeries(String recurrenceId,User actor,boolean systemAdmin,boolean approve,String reason){if(!systemAdmin&&(actor==null||actor.institutionId()==null||!Set.of("LAB_MANAGER","INSTITUTION_ADMIN").contains(actor.role())))throw new BookingException(403,"Manager access is required.");if(!approve&&(reason==null||reason.isBlank()||reason.trim().length()>500))throw bad("A rejection reason is required and must not exceed 500 characters.");List<Released> released=new ArrayList<>();Set<Long> equipment=new HashSet<>();int changed=0,skipped=0;String next=approve?"CONFIRMED":"CANCELLED",remark=approve?"Recurring series approved.":reason.trim();
+        try(Connection c=database.open()){c.setAutoCommit(false);try{
+            long total;try(PreparedStatement p=c.prepareStatement("SELECT COUNT(*) FROM bookings WHERE recurrence_id=?")){p.setString(1,recurrenceId);try(ResultSet r=p.executeQuery()){r.next();total=r.getLong(1);}}if(total==0)throw missing("Recurring series not found.");
+            if(!systemAdmin){try(PreparedStatement p=c.prepareStatement("SELECT i.owner_institution_id FROM booking_series s JOIN instruments i ON i.id=s.instrument_id WHERE s.recurrence_id=?")){p.setString(1,recurrenceId);try(ResultSet r=p.executeQuery()){if(!r.next())throw missing("Recurring series not found.");Object owner=r.getObject(1);if(owner==null||!Objects.equals(((Number)owner).longValue(),actor.institutionId()))throw new BookingException(403,"Only the owning institution's manager may decide this series.");}}}
+            List<SeriesBooking> rows=new ArrayList<>();try(PreparedStatement p=c.prepareStatement("SELECT b.id,b.instrument_id,b.start_time,b.end_time,b.status,i.owner_institution_id FROM bookings b JOIN instruments i ON i.id=b.instrument_id WHERE b.recurrence_id=? AND b.status='PENDING_APPROVAL' AND b.start_time>CURRENT_TIMESTAMP ORDER BY b.start_time,b.id FOR UPDATE OF b,i")){p.setString(1,recurrenceId);try(ResultSet r=p.executeQuery()){while(r.next())rows.add(new SeriesBooking(r.getLong(1),r.getLong(2),r.getObject(3,OffsetDateTime.class),r.getObject(4,OffsetDateTime.class),r.getString(5),(Long)r.getObject(6)));}}
+            Long actorInstitutionId=actor==null?null:actor.institutionId();
+            for(SeriesBooking row:rows){if(!systemAdmin&&(row.ownerInstitution==null||!Objects.equals(row.ownerInstitution,actorInstitutionId)))throw new BookingException(403,"Only the owning institution's manager may decide this series.");try(PreparedStatement p=c.prepareStatement("UPDATE bookings SET status=?,approved_by=CASE WHEN ? THEN ? ELSE approved_by END,approved_by_name=CASE WHEN ? THEN ? ELSE approved_by_name END,approved_at=CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE approved_at END,rejection_reason=CASE WHEN ? THEN NULL ELSE ? END,cancelled_at=CASE WHEN ? THEN NULL ELSE CURRENT_TIMESTAMP END WHERE id=? AND status='PENDING_APPROVAL' AND start_time>CURRENT_TIMESTAMP")){p.setString(1,next);p.setBoolean(2,approve);if(actor==null)p.setNull(3,Types.BIGINT);else p.setLong(3,actor.id());p.setBoolean(4,approve);p.setString(5,actor==null?"System Administrator":actor.name());p.setBoolean(6,approve);p.setBoolean(7,approve);p.setString(8,reason);p.setBoolean(9,approve);p.setLong(10,row.id);if(p.executeUpdate()==1){history(c,row.id,"PENDING_APPROVAL",next,actor==null?null:actor.id(),actor==null?"System Administrator":actor.name(),remark);equipment.add(row.equipmentId);if(!approve)released.add(new Released(row.equipmentId,row.start,row.end));changed++;}}}
+            skipped=(int)Math.max(0,total-changed);c.commit();
+        }catch(SQLException|RuntimeException e){c.rollback();throw e;}}
+        catch(SQLException e){throw new IllegalStateException("Could not process recurring series decision.",e);}for(long id:equipment)broadcaster.publish(id);for(Released range:released)events.publishEvent(new TimeReleasedEvent(range.equipmentId,range.start,range.end));return Map.of("recurrenceId",recurrenceId,"processed",changed,"skipped",skipped,"status",next,"message",changed+" occurrence(s) "+(approve?"approved.":"rejected."));
+    }
+    public Map<String,Object> cancelFutureSeries(long bookingId,User actor){if(actor==null)throw new BookingException(401,"Sign in first.");List<Released> released=new ArrayList<>();Set<Long> equipment=new HashSet<>();int changed=0,skipped=0;
+        try(Connection c=database.open()){c.setAutoCommit(false);try{Booking parent;try(PreparedStatement p=c.prepareStatement("SELECT "+COLUMNS+" FROM bookings b JOIN instruments i ON i.id=b.instrument_id JOIN users u ON u.id=b.user_id WHERE b.id=? FOR UPDATE OF b")){p.setLong(1,bookingId);try(ResultSet r=p.executeQuery()){if(!r.next())throw missing("Booking not found.");parent=map(r);}}if(parent.userId()!=actor.id())throw missing("Booking not found.");if(parent.recurrenceId()==null)throw bad("This booking is not part of a recurring series.");List<SeriesBooking> rows=new ArrayList<>();try(PreparedStatement p=c.prepareStatement("SELECT id,instrument_id,start_time,end_time,status FROM bookings WHERE recurrence_id=? AND user_id=? AND status IN ('PENDING_APPROVAL','CONFIRMED') AND start_time>CURRENT_TIMESTAMP ORDER BY start_time FOR UPDATE")){p.setString(1,parent.recurrenceId());p.setLong(2,actor.id());try(ResultSet r=p.executeQuery()){while(r.next())rows.add(new SeriesBooking(r.getLong(1),r.getLong(2),r.getObject(3,OffsetDateTime.class),r.getObject(4,OffsetDateTime.class),r.getString(5),null));}}for(SeriesBooking row:rows){try(PreparedStatement p=c.prepareStatement("UPDATE bookings SET status='CANCELLED',cancelled_at=CURRENT_TIMESTAMP,cancellation_reason='Future occurrence cancelled by the user.' WHERE id=? AND status IN ('PENDING_APPROVAL','CONFIRMED') AND start_time>CURRENT_TIMESTAMP")){p.setLong(1,row.id);if(p.executeUpdate()==1){history(c,row.id,row.status,"CANCELLED",actor.id(),actor.name(),"Future occurrence cancelled with the series.");equipment.add(row.equipmentId);released.add(new Released(row.equipmentId,row.start,row.end));changed++;}}}skipped=(int)Math.max(0,rows.size()-changed);c.commit();}catch(SQLException|RuntimeException e){c.rollback();throw e;}}catch(SQLException e){throw new IllegalStateException("Could not cancel recurring bookings.",e);}for(long id:equipment)broadcaster.publish(id);for(Released range:released)events.publishEvent(new TimeReleasedEvent(range.equipmentId,range.start,range.end));return Map.of("recurrenceId",parentSeriesId(bookingId),"cancelled",changed,"skipped",skipped,"message",changed+" future occurrence(s) cancelled.");
+    }
+    private String parentSeriesId(long id){try(Connection c=database.open();PreparedStatement p=c.prepareStatement("SELECT recurrence_id FROM bookings WHERE id=?")){p.setLong(1,id);try(ResultSet r=p.executeQuery()){return r.next()?Objects.toString(r.getString(1),""):"";}}catch(SQLException e){throw new IllegalStateException(e);}}
+    public Map<String,Object> seriesDetails(String recurrenceId,User actor){if(actor==null)throw new BookingException(401,"Sign in first.");try(Connection c=database.open()){Map<String,Object> rule=new LinkedHashMap<>();try(PreparedStatement p=c.prepareStatement("SELECT recurrence_id,frequency,recurrence_interval,weekdays,until_date FROM booking_series WHERE recurrence_id=? AND user_id=?")){p.setString(1,recurrenceId);p.setLong(2,actor.id());try(ResultSet r=p.executeQuery()){if(!r.next())throw missing("Recurring series not found.");rule.put("recurrenceId",r.getString(1));rule.put("frequency",r.getString(2));rule.put("interval",r.getInt(3));rule.put("weekdays",r.getArray(4).getArray());rule.put("untilDate",r.getObject(5,LocalDate.class));}}List<Booking> items=new ArrayList<>();try(PreparedStatement p=c.prepareStatement("SELECT "+COLUMNS+" FROM bookings b JOIN instruments i ON i.id=b.instrument_id JOIN users u ON u.id=b.user_id WHERE b.recurrence_id=? AND b.user_id=? ORDER BY b.start_time")){p.setString(1,recurrenceId);p.setLong(2,actor.id());try(ResultSet r=p.executeQuery()){while(r.next())items.add(map(r));}}rule.put("occurrences",items);return rule;}catch(SQLException e){throw new IllegalStateException("Could not load recurring series.",e);}}
     private Booking transition(long id,User actor,boolean manager,String next,String remarks,String operation) {
-        Booking changed;long equipmentId;
+        Booking changed;long equipmentId;OffsetDateTime releasedStart=null,releasedEnd=null;
         try(Connection c=database.open()){c.setAutoCommit(false);try{
             Booking b; try(PreparedStatement p=c.prepareStatement("SELECT "+COLUMNS+" FROM bookings b JOIN instruments i ON i.id=b.instrument_id JOIN users u ON u.id=b.user_id WHERE b.id=? FOR UPDATE OF b")){p.setLong(1,id);try(ResultSet rs=p.executeQuery()){if(!rs.next())throw missing("Booking not found.");b=map(rs);}}
             equipmentId=b.equipmentId();
-            if(!manager&&(actor==null||b.userId()!=actor.id()))throw missing("Booking not found.");
+            if(operation.equals("cancel")||operation.equals("reject")){releasedStart=b.startTime();releasedEnd=b.endTime();}
+            boolean privileged=manager&&(actor==null||(Set.of("INSTITUTION_ADMIN","LAB_MANAGER").contains(actor.role())&&actor.institutionId()!=null&&ownsEquipment(c,b.equipmentId(),actor.institutionId())));
+            if(!privileged&&(actor==null||b.userId()!=actor.id()))throw missing("Booking not found.");
+            if((operation.equals("approve")||operation.equals("reject"))&&!privileged)throw new BookingException(403,"Only the owning institution's lab manager or institution administrator can decide this booking.");
+            if(operation.equals("cancel")&&!privileged&&(actor==null||b.userId()!=actor.id()))throw missing("Booking not found.");
+            if(operation.equals("cancel")&&privileged&&(actor==null||b.userId()!=actor.id())&&(remarks==null||remarks.isBlank()))throw bad("A reason is required when cancelling another user's booking.");
             String old=b.status();
             if(operation.equals("approve")||operation.equals("reject")){if(!old.equals("PENDING_APPROVAL"))throw bad("Only pending bookings can be approved or rejected.");}
             else {if(!Set.of("PENDING_APPROVAL","CONFIRMED").contains(old))throw bad("This booking can no longer be cancelled.");if(b.startTime().toInstant().isBefore(Instant.now()))throw bad("A booking that has started cannot be cancelled.");}
@@ -87,16 +120,20 @@ public class BookingService {
             history(c,id,old,next,actor==null?null:actor.id(),actor==null?"System Administrator":actor.name(),remarks);changed=find(c,id);c.commit();
         }catch(SQLException|RuntimeException e){c.rollback();throw e;}}catch(SQLException e){throw new IllegalStateException("Could not update booking.",e);}
         broadcaster.publish(equipmentId);
+        if(releasedStart!=null)events.publishEvent(new TimeReleasedEvent(equipmentId,releasedStart,releasedEnd));
         return changed;
     }
+    private boolean ownsEquipment(Connection c,long equipmentId,long institutionId)throws SQLException{try(PreparedStatement p=c.prepareStatement("SELECT 1 FROM instruments WHERE id=? AND owner_institution_id=?")){p.setLong(1,equipmentId);p.setLong(2,institutionId);try(ResultSet rs=p.executeQuery()){return rs.next();}}}
     public List<Map<String,Object>> availability(long equipmentId, OffsetDateTime from, OffsetDateTime to){if(!to.isAfter(from))throw bad("End of date range must be after its start.");try(Connection c=database.open()){
         try(PreparedStatement equipment=c.prepareStatement("SELECT 1 FROM instruments WHERE id=?")){equipment.setLong(1,equipmentId);try(ResultSet rs=equipment.executeQuery()){if(!rs.next())throw missing("Equipment not found.");}}
-        try(PreparedStatement p=c.prepareStatement("SELECT id,start_time,end_time,status FROM bookings WHERE instrument_id=? AND status IN ('PENDING_APPROVAL','CONFIRMED','IN_USE') AND start_time < ? AND end_time > ? ORDER BY start_time")){p.setLong(1,equipmentId);p.setObject(2,to.withOffsetSameInstant(ZoneOffset.UTC));p.setObject(3,from.withOffsetSameInstant(ZoneOffset.UTC));try(ResultSet rs=p.executeQuery()){List<Map<String,Object>> out=new ArrayList<>();while(rs.next())out.add(Map.of("bookingId",rs.getLong(1),"startTime",rs.getObject(2,OffsetDateTime.class),"endTime",rs.getObject(3,OffsetDateTime.class),"status",rs.getString(4)));return out;}}
+        return occupancy.occupiedRanges(c,equipmentId,from,to);
     }catch(SQLException e){throw new IllegalStateException("Could not load equipment availability.",e);}}
-    private boolean conflicts(Connection c,long equipment,OffsetDateTime start,OffsetDateTime end,Long exclude)throws SQLException{String sql="SELECT 1 FROM bookings WHERE instrument_id=? AND status IN ('PENDING_APPROVAL','CONFIRMED','IN_USE') AND start_time < ? AND end_time > ?"+(exclude==null?"":" AND id<>?")+" LIMIT 1";try(PreparedStatement p=c.prepareStatement(sql)){p.setLong(1,equipment);p.setObject(2,end.withOffsetSameInstant(ZoneOffset.UTC));p.setObject(3,start.withOffsetSameInstant(ZoneOffset.UTC));if(exclude!=null)p.setLong(4,exclude);try(ResultSet rs=p.executeQuery()){return rs.next();}}}
-    private static final String COLUMNS="b.id,b.instrument_id,i.name,b.user_id,u.name,u.email,b.start_time,b.end_time,b.purpose,b.status,b.approved_by,b.approved_by_name,b.approved_at,b.rejection_reason,b.cancelled_at,b.cancellation_reason,b.agreement_id,(SELECT fee_per_hour FROM sharing_agreements sa WHERE sa.id=b.agreement_id)";
+    public boolean conflicts(Connection c,long equipment,OffsetDateTime start,OffsetDateTime end,Long excludeBooking,Long ignoredWaitlist)throws SQLException{return occupancy.occupied(c,equipment,start,end,excludeBooking,ignoredWaitlist);}
+    private static final String COLUMNS="b.id,b.instrument_id,i.name,b.user_id,u.name,u.email,b.start_time,b.end_time,b.purpose,b.status,b.approved_by,b.approved_by_name,b.approved_at,b.rejection_reason,b.cancelled_at,b.cancellation_reason,b.agreement_id,(SELECT fee_per_hour FROM sharing_agreements sa WHERE sa.id=b.agreement_id),b.recurrence_id";
+    private record SeriesBooking(long id,long equipmentId,OffsetDateTime start,OffsetDateTime end,String status,Long ownerInstitution){}
+    private record Released(long equipmentId,OffsetDateTime start,OffsetDateTime end){}
     private Booking find(Connection c,long id)throws SQLException{try(PreparedStatement p=c.prepareStatement("SELECT "+COLUMNS+" FROM bookings b JOIN instruments i ON i.id=b.instrument_id JOIN users u ON u.id=b.user_id WHERE b.id=?")){p.setLong(1,id);try(ResultSet rs=p.executeQuery()){if(!rs.next())throw missing("Booking not found.");return map(rs);}}}
-    private static Booking map(ResultSet r)throws SQLException{long agreementIdValue=r.getLong(17);Long agreementId=r.wasNull()?null:agreementIdValue;java.math.BigDecimal rate=r.getBigDecimal(18);long minutes=Math.max(0,Duration.between(r.getObject(7,OffsetDateTime.class),r.getObject(8,OffsetDateTime.class)).toMinutes());java.math.BigDecimal estimate=rate==null?null:SharingService.fee(minutes,rate);return new Booking(r.getLong(1),r.getLong(2),r.getString(3),r.getLong(4),r.getString(5),r.getString(6),r.getObject(7,OffsetDateTime.class),r.getObject(8,OffsetDateTime.class),r.getString(9),r.getString(10),(Long)r.getObject(11),r.getString(12),r.getObject(13,OffsetDateTime.class),r.getString(14),r.getObject(15,OffsetDateTime.class),r.getString(16),agreementId,rate,estimate);}
+    private static Booking map(ResultSet r)throws SQLException{long agreementIdValue=r.getLong(17);Long agreementId=r.wasNull()?null:agreementIdValue;java.math.BigDecimal rate=r.getBigDecimal(18);long minutes=Math.max(0,Duration.between(r.getObject(7,OffsetDateTime.class),r.getObject(8,OffsetDateTime.class)).toMinutes());java.math.BigDecimal estimate=rate==null?null:SharingService.fee(minutes,rate);return new Booking(r.getLong(1),r.getLong(2),r.getString(3),r.getLong(4),r.getString(5),r.getString(6),r.getObject(7,OffsetDateTime.class),r.getObject(8,OffsetDateTime.class),r.getString(9),r.getString(10),(Long)r.getObject(11),r.getString(12),r.getObject(13,OffsetDateTime.class),r.getString(14),r.getObject(15,OffsetDateTime.class),r.getString(16),agreementId,rate,estimate,r.getString(19));}
     private static void history(Connection c,long id,String previous,String next,Long actor,String actorName,String remarks)throws SQLException{try(PreparedStatement p=c.prepareStatement("INSERT INTO booking_history(booking_id,previous_status,new_status,changed_by,changed_by_name,remarks) VALUES(?,?,?,?,?,?)")){p.setLong(1,id);p.setString(2,previous);p.setString(3,next);if(actor==null)p.setNull(4,Types.BIGINT);else p.setLong(4,actor);p.setString(5,actorName);p.setString(6,remarks);p.executeUpdate();}}
     private static OffsetDateTime parse(String value,String field){try{return OffsetDateTime.parse(value).withOffsetSameInstant(ZoneOffset.UTC);}catch(Exception e){throw bad(field+" must be an ISO-8601 timestamp with a UTC offset.");}}
     private static BookingException bad(String m){return new BookingException(400,m);} private static BookingException missing(String m){return new BookingException(404,m);}

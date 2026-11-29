@@ -39,7 +39,7 @@ public class InstrumentRepository {
 
     @PostConstruct
     void seedStarterCatalog() {
-        String sql = "INSERT INTO instruments (name, category, location, status, description, owner_institution_id) VALUES (?, ?, ?, ?, ?, (SELECT id FROM institutions WHERE name='Local Research Institution')) ON CONFLICT (name) DO NOTHING";
+        String sql = "INSERT INTO instruments (name, category, location, status, description, owner_institution_id) VALUES (?, ?, ?, ?, ?, (SELECT id FROM institutions WHERE name='Local Research Institution')) ON CONFLICT DO NOTHING";
         int inserted = 0;
         try (Connection connection = database.open(); PreparedStatement statement = connection.prepareStatement(sql)) {
             for (InstrumentSeed instrument : STARTER_INSTRUMENTS) {
@@ -63,14 +63,14 @@ public class InstrumentRepository {
     public List<Instrument> findAll() {
         try (Connection connection = database.open();
              PreparedStatement statement = connection.prepareStatement(
-                "SELECT i.id,i.asset_tag,i.name,i.category,i.location,i.status,i.description,i.owner_institution_id,ins.name AS owner_institution,i.is_shareable FROM instruments i LEFT JOIN institutions ins ON ins.id=i.owner_institution_id ORDER BY i.category,i.name");
+                "SELECT i.id,i.asset_tag,i.name,i.category,i.location,i.status,i.description,i.owner_institution_id,ins.name AS owner_institution,i.is_shareable,i.specifications FROM instruments i LEFT JOIN institutions ins ON ins.id=i.owner_institution_id ORDER BY i.category,i.name");
              ResultSet rows = statement.executeQuery()) {
             List<Instrument> instruments = new ArrayList<>();
             while (rows.next()) {
                 long owner=rows.getLong("owner_institution_id"); Long ownerId=rows.wasNull()?null:owner;
                 instruments.add(new Instrument(rows.getLong("id"), rows.getString("asset_tag"), rows.getString("name"),
                     rows.getString("category"), rows.getString("location"), displayStatus(rows.getString("status")), rows.getString("description"),
-                    ownerId,rows.getString("owner_institution"),rows.getBoolean("is_shareable")));
+                    ownerId,rows.getString("owner_institution"),rows.getBoolean("is_shareable"),rows.getString("specifications")));
             }
             log.info("INSTRUMENTS_LOADED count={} database=PostgreSQL", instruments.size());
             return instruments;

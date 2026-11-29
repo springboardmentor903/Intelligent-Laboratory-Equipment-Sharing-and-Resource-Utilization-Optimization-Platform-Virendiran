@@ -26,24 +26,54 @@ public class AuthService {
         String email = request == null || request.getEmail() == null ? "" : request.getEmail().trim().toLowerCase(Locale.ROOT);
         String password = request == null || request.getPassword() == null ? "" : request.getPassword();
         Long institutionId = request == null ? null : request.getInstitutionId();
-        String role = request == null || request.getRole() == null || request.getRole().isBlank()
-            ? "RESEARCHER" : request.getRole().trim().toUpperCase(Locale.ROOT);
+        Long departmentId = request == null ? null : request.getDepartmentId();
+        String phone=request==null||request.getPhone()==null?null:request.getPhone().trim();
+        String institutionName = request == null || request.getInstitutionName() == null ? "" : request.getInstitutionName().trim().replaceAll("\\s+", " ");
+        String requestedRole = request == null || request.getRole() == null || request.getRole().isBlank()
+            ? "RESEARCHER_STUDENT" : request.getRole().trim().toUpperCase(Locale.ROOT);
+        String role = "RESEARCHER_STUDENT";
         if (name.length() < 2 || name.length() > 80) throw new AuthException(400, "Enter a name between 2 and 80 characters.");
         if (!EMAIL.matcher(email).matches() || email.length() > 254) throw new AuthException(400, "Enter a valid email address.");
         if (password.length() < 8 || password.length() > 128) throw new AuthException(400, "Password must be at least 8 characters.");
-        if (!java.util.Set.of("RESEARCHER", "STUDENT", "DEPARTMENT_HEAD").contains(role)) throw new AuthException(400, "Choose Researcher, Student, or Department Head.");
+        if(phone!=null&&phone.length()>40)throw new AuthException(400,"Phone number must be 40 characters or fewer.");
+        if (!java.util.Set.of("RESEARCHER", "STUDENT", "RESEARCHER_STUDENT").contains(requestedRole)) throw new AuthException(400, "Public registration creates Researcher/Student accounts only. Admin roles require an approval workflow.");
+        if (institutionName.length() > 160) throw new AuthException(400, "Institution name must be 160 characters or fewer.");
+        if (institutionId != null && !institutionName.isBlank()) throw new AuthException(400, "Choose one institution.");
         if (institutionId != null && (institutionId < 1 || !users.institutionExists(institutionId))) throw new AuthException(400, "Choose a valid institution.");
-        if ("DEPARTMENT_HEAD".equals(role) && institutionId == null) throw new AuthException(400, "A Department Head account must belong to an institution.");
+        if(departmentId!=null&&(institutionId==null||!users.departmentBelongsTo(departmentId,institutionId)))throw new AuthException(400,"Choose a department from the selected institution.");
+        if(institutionId==null&&!institutionName.isBlank())institutionId=users.findInstitutionId(institutionName).orElseThrow(()->new AuthException(400,"Choose an institution from the existing institution list."));
         if (users.findByEmail(email).isPresent()) throw new AuthException(409, "An account with that email already exists.");
         String salt = passwordHasher.newSalt();
         try {
-            User created = users.insert(name, email, passwordHasher.hash(password, salt), salt, institutionId, role);
-            log.info("NEW_USER_DETECTED user_id={} name=\"{}\" email={} approval=PENDING database=PostgreSQL", created.id(), created.name(), created.email());
+            User created = users.insert(name, email, passwordHasher.hash(password, salt), salt, institutionId, departmentId, phone, role);
+            log.info("NEW_USER_DETECTED user_id={} name=\"{}\" email={} role={} access=ACTIVE database=PostgreSQL", created.id(), created.name(), created.email(),created.role());
             return created;
         } catch (SQLException exception) {
             if ("23505".equals(exception.getSQLState())) throw new AuthException(409, "An account with that email already exists.");
             log.error("USER_REGISTRATION_FAILED email={} reason={}", email, exception.getMessage());
             throw new IllegalStateException("Could not create the account.", exception);
+        }
+    }
+
+    public User createInstitutionAdministrator(AuthRequests.InstitutionAdminCreate request) {
+        String name=request==null||request.name()==null?"":request.name().trim();
+        String email=request==null||request.email()==null?"":request.email().trim().toLowerCase(Locale.ROOT);
+        String password=request==null||request.password()==null?"":request.password();
+        Long institutionId=request==null?null:request.institutionId();
+        if(name.length()<2||name.length()>80)throw new AuthException(400,"Enter a name between 2 and 80 characters.");
+        if(!EMAIL.matcher(email).matches()||email.length()>254)throw new AuthException(400,"Enter a valid Gmail or email address.");
+        if(password.length()<8||password.length()>128)throw new AuthException(400,"Password must be 8 to 128 characters.");
+        if(institutionId==null||institutionId<1||!users.institutionExists(institutionId))throw new AuthException(400,"Choose a valid institution.");
+        if(users.findByEmail(email).isPresent())throw new AuthException(409,"An account with that email already exists.");
+        String salt=passwordHasher.newSalt();
+        try{
+            User created=users.insert(name,email,passwordHasher.hash(password,salt),salt,institutionId,null,null,"INSTITUTION_ADMIN");
+            log.info("INSTITUTION_ADMIN_CREATED user_id={} email={} institution_id={}",created.id(),created.email(),institutionId);
+            return created;
+        }catch(SQLException exception){
+            if("23505".equals(exception.getSQLState()))throw new AuthException(409,"An account with that email already exists.");
+            log.error("INSTITUTION_ADMIN_CREATE_FAILED institution_id={} reason={}",institutionId,exception.getMessage());
+            throw new IllegalStateException("Could not create the Institution Administrator account.",exception);
         }
     }
 
@@ -66,6 +96,7 @@ public class AuthService {
             log.info("LOGIN_BLOCKED user_id={} email={} reason=ADMIN_APPROVAL_PENDING", stored.get().user().id(), email);
             throw new AuthException(403, "Your account is waiting for admin approval.");
         }
+        if(!stored.get().active())throw new AuthException(403,"This account has been deactivated. Contact your institution administrator.");
         log.info("LOGIN_SUCCEEDED user_id={} email={}", stored.get().user().id(), email);
         return stored.get().user();
     }

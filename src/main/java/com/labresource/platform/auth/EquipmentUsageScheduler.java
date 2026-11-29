@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.context.ApplicationEventPublisher;
 import java.sql.*;
 import java.time.OffsetDateTime;
 import java.util.*;
@@ -13,7 +14,8 @@ public class EquipmentUsageScheduler {
     private static final Logger log=LoggerFactory.getLogger(EquipmentUsageScheduler.class);
     private final PostgresDatabase database;
     private final EquipmentStatusBroadcaster broadcaster;
-    public EquipmentUsageScheduler(PostgresDatabase database,EquipmentStatusBroadcaster broadcaster){this.database=database;this.broadcaster=broadcaster;}
+    private final ApplicationEventPublisher events;
+    public EquipmentUsageScheduler(PostgresDatabase database,EquipmentStatusBroadcaster broadcaster,ApplicationEventPublisher events){this.database=database;this.broadcaster=broadcaster;this.events=events;}
 
     @Scheduled(fixedDelay=60_000,initialDelay=20_000)
     public void processMissedAndExpiredBookings(){
@@ -22,18 +24,19 @@ public class EquipmentUsageScheduler {
     }
 
     private void processNoShows()throws SQLException{
-        Set<Long> changedEquipment=new HashSet<>();int changed=0;
+        Set<Long> changedEquipment=new HashSet<>();List<NoShow> changedRows=new ArrayList<>();int changed=0;
         try(Connection c=database.open()){c.setAutoCommit(false);try{
             List<NoShow> rows=new ArrayList<>();
-            try(PreparedStatement p=c.prepareStatement("SELECT id,instrument_id FROM bookings WHERE status='CONFIRMED' AND checked_in_at IS NULL AND start_time <= CURRENT_TIMESTAMP - INTERVAL '15 minutes' ORDER BY start_time LIMIT 100 FOR UPDATE SKIP LOCKED");ResultSet rs=p.executeQuery()){
-                while(rs.next())rows.add(new NoShow(rs.getLong(1),rs.getLong(2)));
+            try(PreparedStatement p=c.prepareStatement("SELECT id,instrument_id,start_time,end_time FROM bookings WHERE status='CONFIRMED' AND checked_in_at IS NULL AND start_time <= CURRENT_TIMESTAMP - INTERVAL '15 minutes' ORDER BY start_time LIMIT 100 FOR UPDATE SKIP LOCKED");ResultSet rs=p.executeQuery()){
+                while(rs.next())rows.add(new NoShow(rs.getLong(1),rs.getLong(2),rs.getObject(3,OffsetDateTime.class),rs.getObject(4,OffsetDateTime.class)));
             }
             for(NoShow row:rows){
-                try(PreparedStatement p=c.prepareStatement("UPDATE bookings SET status='NO_SHOW' WHERE id=? AND status='CONFIRMED' AND checked_in_at IS NULL")){p.setLong(1,row.bookingId);if(p.executeUpdate()==1){EquipmentUsageService.writeHistory(c,row.bookingId,"CONFIRMED","NO_SHOW",null,"System","Automatically marked No Show after the 15-minute check-in window.");changed++;changedEquipment.add(row.equipmentId);}}
+                try(PreparedStatement p=c.prepareStatement("UPDATE bookings SET status='NO_SHOW' WHERE id=? AND status='CONFIRMED' AND checked_in_at IS NULL")){p.setLong(1,row.bookingId);if(p.executeUpdate()==1){EquipmentUsageService.writeHistory(c,row.bookingId,"CONFIRMED","NO_SHOW",null,"System","Automatically marked No Show after the 15-minute check-in window.");changed++;changedEquipment.add(row.equipmentId);changedRows.add(row);}}
             }
             c.commit();
         }catch(SQLException|RuntimeException ex){c.rollback();throw ex;}}
         for(long equipmentId:changedEquipment)broadcaster.publish(equipmentId);
+        for(NoShow row:changedRows)events.publishEvent(new TimeReleasedEvent(row.equipmentId,row.start,row.end));
         if(changed>0)log.info("BOOKING_NO_SHOWS_PROCESSED count={}",changed);
     }
 
@@ -59,6 +62,6 @@ public class EquipmentUsageScheduler {
         for(long equipmentId:changedEquipment)broadcaster.publish(equipmentId);
         if(changed>0)log.info("BOOKING_AUTO_CHECKOUTS_PROCESSED count={}",changed);
     }
-    private record NoShow(long bookingId,long equipmentId){}
+    private record NoShow(long bookingId,long equipmentId,OffsetDateTime start,OffsetDateTime end){}
     private record ExpiredUse(long bookingId,long equipmentId,OffsetDateTime scheduledEnd,long usageLogId){}
 }

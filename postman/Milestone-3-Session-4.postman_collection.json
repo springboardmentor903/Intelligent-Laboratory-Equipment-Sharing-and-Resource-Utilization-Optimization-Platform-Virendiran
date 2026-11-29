@@ -1,0 +1,54 @@
+{
+  "info": {
+    "_postman_id": "e724ec77-a51d-4c6e-a78d-2f7808b5fc9f",
+    "name": "Lab Resource Platform - Milestone 3 Session 4 Notifications",
+    "description": "Authenticated notification center, preferences, device registration, and phone profile APIs.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "email", "value": "researcher@example.com" },
+    { "key": "password", "value": "replace-with-account-password" },
+    { "key": "notificationId", "value": "1" },
+    { "key": "deviceToken", "value": "replace-with-Firebase-browser-token" }
+  ],
+  "item": [
+    {
+      "name": "Session",
+      "item": [
+        {
+          "name": "Sign in (keep session cookie)",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('Sign in succeeds', function () { pm.response.to.have.status(200); });"], "type": "text/javascript" } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}" }, "url": "{{baseUrl}}/api/auth/login" }
+        }
+      ]
+    },
+    {
+      "name": "Notification center",
+      "item": [
+        { "name": "List notifications", "request": { "method": "GET", "url": "{{baseUrl}}/api/notifications?page=0&size=20" } },
+        { "name": "List unread booking reminders", "request": { "method": "GET", "url": "{{baseUrl}}/api/notifications?unread=true&type=BOOKING_REMINDER&page=0&size=20" } },
+        { "name": "Unread count", "request": { "method": "GET", "url": "{{baseUrl}}/api/notifications/unread-count" } },
+        { "name": "Mark notification read", "request": { "method": "PATCH", "url": "{{baseUrl}}/api/notifications/{{notificationId}}/read" } },
+        { "name": "Mark all notifications read", "request": { "method": "POST", "url": "{{baseUrl}}/api/notifications/read-all" } }
+      ]
+    },
+    {
+      "name": "Preferences and devices",
+      "item": [
+        { "name": "Get notification preferences", "request": { "method": "GET", "url": "{{baseUrl}}/api/notifications/preferences" } },
+        { "name": "Update preferences (email on, SMS/push off)", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"emailEnabled\": true,\n  \"smsEnabled\": false,\n  \"pushEnabled\": false\n}" }, "url": "{{baseUrl}}/api/notifications/preferences" } },
+        { "name": "Firebase browser configuration", "request": { "method": "GET", "url": "{{baseUrl}}/api/notifications/push-config" } },
+        { "name": "Register browser device (replace token)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"token\": \"{{deviceToken}}\",\n  \"platform\": \"WEB\"\n}" }, "url": "{{baseUrl}}/api/notifications/devices" } },
+        { "name": "Remove this browser device", "request": { "method": "DELETE", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"token\": \"{{deviceToken}}\"\n}" }, "url": "{{baseUrl}}/api/notifications/devices" } }
+      ]
+    },
+    {
+      "name": "Profile (SMS prerequisite)",
+      "item": [
+        { "name": "Get profile", "request": { "method": "GET", "url": "{{baseUrl}}/api/auth/profile" } },
+        { "name": "Save phone number (replace sample)", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"phone\": \"+919876543210\"\n}" }, "url": "{{baseUrl}}/api/auth/profile" } }
+      ]
+    }
+  ]
+}

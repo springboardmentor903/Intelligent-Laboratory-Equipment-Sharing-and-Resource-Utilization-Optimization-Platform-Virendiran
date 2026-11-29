@@ -22,6 +22,11 @@ public class EquipmentStatusWebSocketHandler extends TextWebSocketHandler implem
         sessions.add(session);
     }
 
+    public void publishNotificationCount(long userId,int unreadCount){
+        TextMessage message=new TextMessage("{\"type\":\"notification-unread-count\",\"unreadCount\":"+unreadCount+"}");
+        for(WebSocketSession session:sessions){Object target=session.getAttributes().get("userId");if(!(target instanceof Long id)||id!=userId)continue;if(!session.isOpen()){sessions.remove(session);continue;}try{synchronized(session){if(session.isOpen())session.sendMessage(message);}}catch(IOException exception){sessions.remove(session);try{session.close(CloseStatus.SERVER_ERROR);}catch(IOException ignored){}}}
+    }
+
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) { sessions.remove(session); }
 

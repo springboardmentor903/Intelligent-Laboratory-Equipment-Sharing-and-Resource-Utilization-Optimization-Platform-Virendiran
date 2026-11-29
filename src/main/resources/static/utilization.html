@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Utilization analytics | Lab Resource Platform</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/workspace.css" />
+  <link rel="stylesheet" href="/utilization.css" />
+</head>
+<body class="workspace-page">
+  <header class="workspace-nav"><a class="brand" href="/dashboard.html">Lab Resource Platform</a><nav class="util-nav"><a href="/dashboard.html">Equipment</a><a href="/bookings.html">My bookings</a><a href="/monitoring.html">Live status</a><span id="util-user"></span><button class="outline-button" id="util-logout">Sign out</button></nav></header>
+  <main class="dashboard-wrap utilization-wrap">
+    <div class="dashboard-kicker"><span></span> EQUIPMENT PERFORMANCE</div><h1>Utilization analytics</h1><p class="dashboard-intro">Review actual equipment use, booked capacity, demand, idle time and peak periods.</p>
+    <form class="util-filters" id="util-filters">
+      <label id="institution-filter-wrap" hidden>Institution<select id="filter-institution"></select></label>
+      <label>Scope<select id="filter-scope"></select></label>
+      <label>Institution / Department / Equipment<select id="filter-entity"></select></label>
+      <label>Period<select id="filter-period"><option value="TODAY">Today</option><option value="LAST_7_DAYS">Last 7 days</option><option value="LAST_30_DAYS">Last 30 days</option><option value="CUSTOM">Custom range</option></select></label>
+      <label class="custom-date">From<input type="date" id="filter-from" /></label><label class="custom-date">Through<input type="date" id="filter-to" /></label>
+      <button class="primary-link" type="submit">Apply filters</button>
+    </form>
+    <section class="util-panel" data-section="summary"><div class="util-section-heading"><h2>Utilization summary</h2><span class="util-state" data-state>Loading…</span></div><div class="util-cards" id="util-summary"></div><div class="util-retry" hidden></div></section>
+    <section class="util-panel" data-section="benchmark"><div class="util-section-heading"><h2>28-day benchmark</h2><span class="util-state" data-state>Loading…</span></div><div id="util-benchmark" class="benchmark-result"></div><div class="util-retry" hidden></div></section>
+    <section class="util-panel" data-section="heatmap"><div class="util-section-heading"><div><h2>Weekly utilization heatmap</h2><p id="heatmap-zone"></p></div><span class="util-state" data-state>Loading…</span></div><div class="heatmap-scroll" id="util-heatmap"></div><div class="heat-legend"><span>Closed</span><i class="closed-key"></i><span>Low use</span><i class="heat-key heat-1"></i><i class="heat-key heat-2"></i><i class="heat-key heat-3"></i><i class="heat-key heat-4"></i><span>High use</span></div><div class="util-retry" hidden></div></section>
+    <section class="util-panel" data-section="peaks"><div class="util-section-heading"><h2>Peak usage</h2><span class="util-state" data-state>Loading…</span></div><div id="peak-highlights" class="peak-highlights"></div><div class="peak-chart-grid"><div><h3>Usage minutes by weekday</h3><div id="peak-days" class="bar-chart"></div></div><div><h3>Usage minutes by hour</h3><div id="peak-hours" class="bar-chart"></div></div></div><h3>Top weekday and hour slots</h3><div id="peak-slots" class="peak-slots"></div><div class="util-retry" hidden></div></section>
+    <section class="util-panel" data-section="idle"><div class="util-section-heading"><h2>Daily idle time</h2><span class="util-state" data-state>Loading…</span></div><div id="idle-summary" class="idle-summary"></div><div id="idle-chart" class="bar-chart daily-idle-chart"></div><div class="util-retry" hidden></div></section>
+    <section class="util-panel" data-section="alerts"><div class="util-section-heading"><h2>High idle alerts · last 7 completed days</h2><span class="util-state" data-state>Loading…</span></div><div id="idle-alerts" class="alert-list"></div><div class="util-retry" hidden></div></section>
+    <section class="util-panel" data-section="demand"><div class="util-section-heading"><h2>Demand analysis</h2><span class="util-state" data-state>Loading…</span></div><label class="high-demand-filter"><input id="high-demand-only" type="checkbox" /> High-demand equipment only</label><div class="table-scroll"><table class="demand-table"><thead><tr><th>Equipment</th><th>Bookings</th><th>Booking rate</th><th>No-show rate</th><th>Cancellation rate</th><th>Waitlist</th><th>Demand</th></tr></thead><tbody id="demand-rows"></tbody></table></div><div class="util-pagination"><button class="calendar-button" id="demand-prev">Previous</button><span id="demand-page"></span><button class="calendar-button" id="demand-next">Next</button></div><div class="util-retry" hidden></div></section>
+  </main>
+  <script src="/shared-ui.js?v=2" defer></script><script src="/utilization.js?v=2" defer></script>
+</body>
+</html>

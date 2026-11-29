@@ -14,35 +14,55 @@
   <style>.admin-booking-actions{display:flex;gap:8px}.reject-button{border:1px solid #ead9d6;border-radius:6px;background:#fff;color:#a64f47;padding:9px 12px;font:600 10px 'DM Sans',sans-serif;cursor:pointer}.reject-button:disabled,.admin-booking-actions .approve-button:disabled{opacity:.6;cursor:wait}</style>
 </head>
 <body class="workspace-page">
-  <header class="workspace-nav"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M12 4h8M14 4v9l-7.2 12.2A2 2 0 0 0 8.5 28h15a2 2 0 0 0 1.7-2.8L18 13V4"/><path d="M10 22h12M13 17h6"/></svg></span><span>Lab Resource<span class="brand-light"> Platform</span></span></a><div><a class="outline-button" href="/monitoring.html">Live equipment status</a> <button class="outline-button" id="admin-logout" type="button" hidden>Admin sign out</button> <a class="outline-button" href="/">Sign in</a></div></header>
+  <header class="workspace-nav"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M12 4h8M14 4v9l-7.2 12.2A2 2 0 0 0 8.5 28h15a2 2 0 0 0 1.7-2.8L18 13V4"/><path d="M10 22h12M13 17h6"/></svg></span><span>Lab Resource<span class="brand-light"> Platform</span></span></a><div><a class="outline-button" href="/approvals.html">Booking approvals</a> <a class="outline-button" href="/monitoring.html">Live equipment status</a> <button class="outline-button" id="admin-logout" type="button" hidden>Admin sign out</button> <a class="outline-button" href="/">Sign in</a></div></header>
   <main class="admin-wrap">
     <div class="dashboard-kicker"><span></span> ADMINISTRATION</div>
-    <h1>Admin dashboard</h1>
-    <p class="dashboard-intro">Review access requests and browse the lab equipment catalog.</p>
-    <p><a class="nav-admin" href="/sharing.html">Open sharing and agreement management</a></p>
+    <h1>System and Institution Administration</h1>
+    <p class="dashboard-intro">Manage users, approvals, departments, equipment and platform-wide resources.</p>
+    <p><a class="nav-admin" href="/sharing.html">Open sharing and agreement management</a> · <a class="nav-admin" href="/analytics.html">Open sharing analytics</a> · <a class="nav-admin" href="/analytics.html#partners">Open partnership reports</a> · <a class="nav-admin" href="/utilization.html">Open utilization analytics</a></p>
     <section class="admin-panel" id="admin-login-panel">
-      <label for="admin-email">Administrator email</label>
-      <div class="admin-key-row"><input id="admin-email" type="email" autocomplete="username" placeholder="admin@example.com" /><input id="admin-password" type="password" autocomplete="current-password" placeholder="Admin password" /><button id="admin-login" class="primary-link" type="button">Sign in</button></div>
-      <p id="admin-message" class="admin-message" role="status" aria-live="polite">Sign in with the admin email and password configured when starting the app.</p>
+      <label for="admin-email">System Administrator Gmail / email</label>
+      <div class="admin-key-row"><input id="admin-email" type="email" autocomplete="username" placeholder="you@gmail.com" /><input id="admin-password" type="password" autocomplete="current-password" placeholder="Admin password" /><button id="admin-login" class="primary-link" type="button">Sign in</button></div>
+      <p id="admin-message" class="admin-message" role="status" aria-live="polite">Enter the Gmail/email configured as ADMIN_EMAIL and the password configured as ADMIN_PASSWORD or ADMIN_KEY before the app starts.</p>
     </section>
     <section id="admin-content" hidden>
       <section class="admin-panel">
         <div class="resource-summary"><div><span class="summary-number" id="admin-instrument-count">—</span><span class="summary-label">EQUIPMENT ITEMS</span></div><button id="load-requests" class="primary-link" type="button">Refresh data</button></div>
         <p id="dashboard-message" class="admin-message" role="status" aria-live="polite">Loading dashboard...</p>
       </section>
+      <section class="admin-panel" id="institution-tools" hidden>
+        <h2>Institution departments</h2>
+        <form id="department-form" class="admin-key-row"><select id="department-institution-admin" hidden></select><input id="department-name-admin" maxlength="120" placeholder="Department name" required /><input id="department-code-admin" maxlength="40" placeholder="Code" required /><button class="primary-link" type="submit">Add department</button></form>
+        <p id="department-message" class="admin-message" role="status"></p>
+        <h3>Users, roles and departments</h3><section id="institution-user-list" class="request-list"></section>
+      </section>
+      <section class="admin-panel" id="system-tools" hidden>
+        <h2>System-wide administration</h2>
+        <form id="institution-form" class="admin-key-row"><input id="institution-name-admin" maxlength="160" placeholder="New institution name" required /><button class="primary-link" type="submit">Add institution</button></form>
+        <p id="system-message" class="admin-message" role="status"></p>
+        <h3>Create Institution Administrator</h3>
+        <form id="institution-admin-form" class="admin-key-row"><input id="institution-admin-name" maxlength="80" placeholder="Administrator name" required /><input id="institution-admin-email" type="email" maxlength="254" placeholder="Gmail / email address" required /><input id="institution-admin-password" type="password" minlength="8" maxlength="128" placeholder="Initial password (8+ characters)" required /><select id="institution-admin-institution" required><option value="">Select institution</option></select><button class="primary-link" type="submit">Create account</button></form>
+        <p id="institution-admin-message" class="admin-message" role="status" aria-live="polite"></p>
+        <h3>Users and role assignments</h3><section id="system-user-list" class="request-list"></section>
+      </section>
+      <section class="admin-panel" id="equipment-tools" hidden>
+        <h2>Add equipment</h2>
+        <form id="equipment-form" class="admin-key-row"><select id="equipment-owner-admin" hidden></select><select id="equipment-department-admin"><option value="">No department</option></select><input id="equipment-name-admin" placeholder="Equipment name" required /><input id="equipment-category-admin" placeholder="Category" required /><input id="equipment-location-admin" placeholder="Location" required /><input id="equipment-tag-admin" placeholder="Asset tag (optional)" /><input id="equipment-description-admin" placeholder="Description" /><input id="equipment-specifications-admin" placeholder="Specifications" /><input id="equipment-manufacturer-admin" placeholder="Manufacturer" /><input id="equipment-model-admin" placeholder="Model" /><input id="equipment-serial-admin" placeholder="Serial number" /><input id="equipment-cost-admin" type="number" min="0" step="0.01" placeholder="Hourly cost" /><input id="equipment-purchase-date-admin" type="date" aria-label="Purchase date" /><input id="equipment-purchase-cost-admin" type="number" min="0" step="0.01" placeholder="Purchase cost" /><label><input id="equipment-shareable-admin" type="checkbox" /> Shareable</label><label><input id="equipment-approval-admin" type="checkbox" /> Requires approval</label><button class="primary-link" type="submit">Add equipment</button></form>
+        <p id="equipment-message" class="admin-message" role="status"></p>
+      </section>
       <h2 class="admin-section-title">Pending access requests</h2>
       <section id="request-list" class="request-list" aria-live="polite"></section>
       <h2 class="admin-section-title">Pending booking approvals</h2>
       <p class="admin-message">Review the equipment, student, purpose, and requested time before approving.</p>
       <section id="booking-request-list" class="request-list" aria-live="polite"></section>
-      <h2 class="admin-section-title">Equipment in use now</h2>
+      <h2 class="admin-section-title" id="active-bookings-title">Equipment in use now</h2>
       <p class="admin-message">Shows checked-in equipment usage and the student responsible for the active usage log.</p>
       <section id="active-booking-list" class="request-list" aria-live="polite"></section>
       <h2 class="admin-section-title">Laboratory equipment</h2>
       <section class="instrument-grid" id="admin-instrument-grid" aria-label="Laboratory equipment catalog"></section>
     </section>
   </main>
-  <script src="/shared-ui.js?v=1" defer></script>
-  <script src="/admin.js?v=3" defer></script>
+  <script src="/shared-ui.js?v=2" defer></script>
+  <script src="/admin.js?v=6" defer></script>
 </body>
 </html>

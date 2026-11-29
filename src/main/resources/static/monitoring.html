@@ -27,9 +27,9 @@
       <div id="equipment-status-list" class="equipment-status-list"></div>
       <div class="pagination"><button class="calendar-button" id="monitor-previous">Previous</button><span id="monitor-page"></span><button class="calendar-button" id="monitor-next">Next</button></div>
     </section>
-    <section class="utilization-placeholder"><strong>Utilization rate</strong><span>Placeholder — utilization calculations will be available in a later update.</span></section>
+    <section id="utilization-panel" class="utilization-placeholder" hidden><strong>Equipment utilization (actual usage)</strong><div class="monitor-toolbar"><label id="util-institution-wrap" class="filter-field" hidden><span>Institution</span><select id="util-institution"></select></label><label class="filter-field"><span>From</span><input id="util-from" type="date" /></label><label class="filter-field"><span>To</span><input id="util-to" type="date" /></label><button class="calendar-button" id="util-load">Update report</button></div><p id="util-summary"></p><div id="util-equipment" class="equipment-status-list"></div><h2>Usage by day</h2><div id="util-trend" class="equipment-status-list"></div><h2>Peak usage start times</h2><div id="util-peak" class="equipment-status-list"></div></section>
   </main>
-  <script src="/shared-ui.js?v=1" defer></script>
-  <script src="/monitoring.js?v=1" defer></script>
+  <script src="/shared-ui.js?v=2" defer></script>
+  <script src="/monitoring.js?v=2" defer></script>
 </body>
 </html>

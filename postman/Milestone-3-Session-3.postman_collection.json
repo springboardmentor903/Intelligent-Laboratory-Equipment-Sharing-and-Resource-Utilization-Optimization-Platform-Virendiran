@@ -1,0 +1,35 @@
+{
+  "info": {
+    "name": "Lab Resource Platform - Milestone 3 Session 3 Finance",
+    "description": "Usage charges, equipment and department cost allocation, budgets, invoices, and financial summary. Sign in first; Postman cookie jar retains the session cookie.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "invoiceId", "value": "1" },
+    { "key": "departmentId", "value": "1" },
+    { "key": "fiscalYear", "value": "2026" }
+  ],
+  "item": [
+    { "name": "Sign in as a researcher or student", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"researcher@example.com\",\n  \"password\": \"change-me\"\n}" }, "url": "{{baseUrl}}/api/auth/login" } },
+    { "name": "My usage charges", "request": { "method": "GET", "url": "{{baseUrl}}/api/finance/charges/my?page=0&size=20" } },
+    { "name": "My charges filtered by type and period", "request": { "method": "GET", "url": "{{baseUrl}}/api/finance/charges/my?type=INTERNAL&from=2026-01-01&to=2026-12-31&page=0&size=20" } },
+    { "name": "Role check: researcher access to department allocation (expect 403)", "request": { "method": "GET", "url": "{{baseUrl}}/api/finance/costs/departments" } },
+    { "name": "Sign in as an institution administrator", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"institution-admin@example.com\",\n  \"password\": \"change-me\"\n}" }, "url": "{{baseUrl}}/api/auth/login" } },
+    { "name": "Institution charges", "request": { "method": "GET", "url": "{{baseUrl}}/api/finance/charges/institution?from=2026-01-01&to=2026-12-31&page=0&size=20" } },
+    { "name": "Department-scoped charges", "request": { "method": "GET", "url": "{{baseUrl}}/api/finance/charges/department?type=INTERNAL&page=0&size=20" } },
+    { "name": "Equipment cost breakdown", "request": { "method": "GET", "url": "{{baseUrl}}/api/finance/costs/equipment?from=2026-01-01&to=2026-12-31&page=0&size=20" } },
+    { "name": "Department allocation", "request": { "method": "GET", "url": "{{baseUrl}}/api/finance/costs/departments?from=2026-01-01&to=2026-12-31" } },
+    { "name": "Department budgets for fiscal year", "request": { "method": "GET", "url": "{{baseUrl}}/api/finance/budgets?fiscalYear={{fiscalYear}}" } },
+    { "name": "Create or update department budget", "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"departmentId\": {{departmentId}},\n  \"fiscalYear\": {{fiscalYear}},\n  \"amount\": 100000\n}" }, "url": "{{baseUrl}}/api/finance/budgets" } },
+    { "name": "Financial summary", "request": { "method": "GET", "url": "{{baseUrl}}/api/finance/summary?from=2026-01-01&to=2026-12-31" } },
+    { "name": "Generate external sharing invoice drafts", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"from\": \"2026-01-01\",\n  \"to\": \"2026-12-31\",\n  \"type\": \"INTER_INSTITUTION\",\n  \"taxRate\": 0\n}" }, "url": "{{baseUrl}}/api/finance/invoices/generate" } },
+    { "name": "Generate internal department chargeback drafts", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"from\": \"2026-01-01\",\n  \"to\": \"2026-12-31\",\n  \"type\": \"DEPARTMENT_CHARGEBACK\",\n  \"taxRate\": 0\n}" }, "url": "{{baseUrl}}/api/finance/invoices/generate" } },
+    { "name": "List sent and received invoices", "request": { "method": "GET", "url": "{{baseUrl}}/api/finance/invoices" } },
+    { "name": "Invoice detail with linked charges", "request": { "method": "GET", "url": "{{baseUrl}}/api/finance/invoices/{{invoiceId}}" } },
+    { "name": "Issue a draft invoice (sender institution admin)", "request": { "method": "POST", "url": "{{baseUrl}}/api/finance/invoices/{{invoiceId}}/ISSUE" } },
+    { "name": "Mark invoice paid (recipient institution admin)", "request": { "method": "POST", "url": "{{baseUrl}}/api/finance/invoices/{{invoiceId}}/PAID" } },
+    { "name": "Cancel invoice (sender institution admin)", "request": { "method": "POST", "url": "{{baseUrl}}/api/finance/invoices/{{invoiceId}}/CANCEL" } },
+    { "name": "Role check: Institution Administrator access to allocation (expect 200)", "request": { "method": "GET", "url": "{{baseUrl}}/api/finance/costs/departments" } }
+  ]
+}

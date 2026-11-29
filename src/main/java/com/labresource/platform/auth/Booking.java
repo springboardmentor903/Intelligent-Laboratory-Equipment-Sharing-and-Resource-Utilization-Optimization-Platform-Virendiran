@@ -7,4 +7,4 @@ public record Booking(long id, long equipmentId, String equipmentName, long user
                       String userEmail, OffsetDateTime startTime, OffsetDateTime endTime,
                       String purpose, String status, Long approvedBy, String approvedByName, OffsetDateTime approvedAt,
                       String rejectionReason, OffsetDateTime cancelledAt, String cancellationReason, Long agreementId,
-                      BigDecimal feePerHour, BigDecimal estimatedFee) { }
+                      BigDecimal feePerHour, BigDecimal estimatedFee, String recurrenceId) { }

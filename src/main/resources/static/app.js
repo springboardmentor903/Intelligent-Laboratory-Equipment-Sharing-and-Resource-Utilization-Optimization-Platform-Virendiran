@@ -4,8 +4,11 @@ const registerTab = document.querySelector('#register-tab');
 const notice = document.querySelector('#notice');
 const modeFields = {
   name: document.querySelector('#name-field'),
+  phone: document.querySelector('#phone-field'),
   institution: document.querySelector('#institution-field'),
   role: document.querySelector('#role-field'),
+  department: document.querySelector('#department-fields'),
+  departmentSelection: document.querySelector('#department-selection-field'),
   confirm: document.querySelector('#confirm-field'),
   remember: document.querySelector('#remember-row'),
 };
@@ -19,8 +22,11 @@ function setMode(next) {
   loginTab.setAttribute('aria-selected', String(!registering));
   registerTab.setAttribute('aria-selected', String(registering));
   modeFields.name.hidden = !registering;
+  modeFields.phone.hidden = !registering;
   modeFields.institution.hidden = !registering;
   modeFields.role.hidden = !registering;
+  modeFields.department.hidden = !registering || document.querySelector('#account-role').value !== 'DEPARTMENT_HEAD';
+  modeFields.departmentSelection.hidden = !registering || document.querySelector('#account-role').value === 'DEPARTMENT_HEAD';
   modeFields.confirm.hidden = !registering;
   modeFields.remember.hidden = registering;
   document.querySelector('#heading').textContent = registering ? 'Create your account' : 'Welcome back';
@@ -79,8 +85,14 @@ form.addEventListener('submit', async event => {
   const email = document.querySelector('#email').value.trim();
   const password = document.querySelector('#password').value;
   const name = document.querySelector('#name').value.trim();
+  const phone=document.querySelector('#phone').value.trim();
   const confirm = document.querySelector('#confirm-password').value;
+  const institutionName = document.querySelector('#institution-name').value.trim();
+  const role = document.querySelector('#account-role').value;
   if (mode === 'register' && name.length < 2) return fieldError('name', 'Enter your name (at least 2 characters).');
+  if (mode === 'register' && role === 'DEPARTMENT_HEAD' && !institutionName) return fieldError('institution-name', 'Choose your institution.');
+  if (mode === 'register' && role === 'DEPARTMENT_HEAD' && !document.querySelector('#department-name').value.trim()) return fieldError('department-name', 'Enter your department name.');
+  if (mode === 'register' && role === 'DEPARTMENT_HEAD' && !document.querySelector('#department-code').value.trim()) return fieldError('department-code', 'Enter your department code.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fieldError('email', 'Enter a valid email address.');
   if (password.length < 8) return fieldError('password', 'Use at least 8 characters.');
   if (mode === 'register' && confirm !== password) return fieldError('confirm-password', 'Passwords do not match.');
@@ -89,21 +101,25 @@ form.addEventListener('submit', async event => {
   button.disabled = true;
   document.querySelector('#submit-label').textContent = mode === 'register' ? 'Creating your account…' : 'Signing you in…';
   try {
-    const response = await fetch(`/api/auth/${mode === 'register' ? 'register' : 'login'}`, {
+    const departmentHead = mode === 'register' && role === 'DEPARTMENT_HEAD';
+    const response = await fetch(departmentHead ? '/api/department-head-requests' : `/api/auth/${mode === 'register' ? 'register' : 'login'}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(mode === 'register' ? { name, email, password,
-        institutionId: document.querySelector('#institution-id').value || null,
-        role: document.querySelector('#account-role').value } : { email, password }),
+      body: JSON.stringify(mode === 'register' ? (departmentHead ? {name,email,password,phone,institutionId:Number(institutionName),departmentName:document.querySelector('#department-name').value.trim(),departmentCode:document.querySelector('#department-code').value.trim()} : { name, email, password,phone,
+        institutionId: institutionName ? Number(institutionName) : null,
+        departmentId: document.querySelector('#department-selection').value ? Number(document.querySelector('#department-selection').value) : null,
+        role }) : { email, password }),
     });
     const result = response.status === 204 ? {} : await response.json();
     if (!response.ok) throw new Error(result.error || 'Something went wrong. Please try again.');
     if (mode === 'register') {
-      window.location.assign('/pending.html');
+      setMode('login');
+      form.reset();
+      showNotice(result.message || 'Account created. Sign in to continue.', 'success');
       return;
     }
     form.reset();
     showNotice(`You're signed in as ${result.user.name}. Your lab workspace is ready.`, 'success');
-    window.location.assign('/dashboard.html');
+    window.location.assign('/workspace.html#%2Fdashboard.html');
   } catch (error) {
     showNotice(error instanceof TypeError ? 'Could not reach the server. Check your connection and try again.' : error.message);
   } finally {
@@ -114,10 +130,13 @@ form.addEventListener('submit', async event => {
 
 fetch('/api/auth/me').then(async response => {
   if (!response.ok) return;
-  window.location.replace('/dashboard.html');
+  window.location.replace('/workspace.html#%2Fdashboard.html');
 }).catch(() => {});
 
+async function loadDepartments(){const id=document.querySelector('#institution-name').value,select=document.querySelector('#department-selection');select.replaceChildren(new Option('No department affiliation',''));if(!id)return;try{const response=await fetch(`/api/institutions/${id}/departments`);if(!response.ok)return;for(const department of await response.json())select.append(new Option(`${department.name} (${department.code})`,department.id));}catch{}}
+document.querySelector('#account-role').addEventListener('change',()=>{const isHead=document.querySelector('#account-role').value==='DEPARTMENT_HEAD';modeFields.department.hidden=!isHead;modeFields.departmentSelection.hidden=isHead;});
+document.querySelector('#institution-name').addEventListener('change',loadDepartments);
 fetch('/api/institutions').then(response => response.ok ? response.json() : []).then(institutions => {
-  const select=document.querySelector('#institution-id');
-  for(const institution of institutions){const option=document.createElement('option');option.value=institution.id;option.textContent=institution.name;select.append(option);}
+  const options=document.querySelector('#institution-name');
+  for(const institution of institutions){const option=document.createElement('option');option.value=institution.id;option.textContent=institution.name;options.append(option);}
 }).catch(() => {});

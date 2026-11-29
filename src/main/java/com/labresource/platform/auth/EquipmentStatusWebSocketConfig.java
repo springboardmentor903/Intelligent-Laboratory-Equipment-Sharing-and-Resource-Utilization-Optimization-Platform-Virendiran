@@ -34,6 +34,7 @@ public class EquipmentStatusWebSocketConfig implements WebSocketConfigurer {
             if (!user && !admin) return false;
             attributes.put("authenticated", true);
             attributes.put("admin", admin);
+            if(user){User authenticated=(User)session.getAttribute("authenticatedUser");attributes.put("userId",authenticated.id());}
             return true;
         }
         @Override

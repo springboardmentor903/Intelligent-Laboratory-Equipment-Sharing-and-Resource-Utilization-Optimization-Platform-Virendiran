@@ -11,7 +11,7 @@
 <body class="workspace-page">
   <header class="workspace-nav">
     <a class="brand" href="/dashboard.html">Lab Resource Platform</a>
-    <nav class="share-nav"><a href="/dashboard.html">Equipment</a><a href="/bookings.html">Bookings</a><a class="active" href="/sharing.html">Shared resources</a><span id="share-user"></span><button class="outline-button" id="share-logout">Sign out</button></nav>
+    <nav class="share-nav"><a href="/dashboard.html">Equipment</a><a href="/bookings.html">Bookings</a><a class="active" href="/sharing.html">Shared resources</a><a id="analytics-link" href="/analytics.html" hidden>Sharing analytics</a><a id="partnership-link" href="/analytics.html#partners" hidden>Partnership reports</a><span id="share-user"></span><button class="outline-button" id="share-logout">Sign out</button></nav>
   </header>
   <main class="dashboard-wrap sharing-wrap">
     <div class="dashboard-kicker"><span></span> INTER-INSTITUTION SHARING</div>
@@ -42,8 +42,8 @@
     <section class="sharing-pane" id="pane-schedule" hidden>
       <div class="share-toolbar"><label>Equipment<select id="schedule-equipment"></select></label><label>View<select id="schedule-view"><option value="week">Week</option><option value="day">Day</option></select></label><label>From<input id="schedule-from" type="date" /></label><label>Through<input id="schedule-to" type="date" /></label><button class="primary-link" id="load-schedule" type="button">Load schedule</button></div>
       <div id="schedule-progress" class="share-progress" hidden><div class="share-progress-label"><span id="share-progress-text"></span><strong id="share-progress-amount"></strong></div><div class="share-progress-track"><span id="share-progress-fill"></span></div></div>
-      <div class="calendar-legend share-legend"><span><i class="internal-slot"></i>Internal</span><span><i class="external-slot"></i>External</span></div>
-      <section id="schedule-slots" class="schedule-list" aria-live="polite"></section>
+      <div class="calendar-legend share-legend"><span><i class="internal-slot"></i>Internal booking</span><span><i class="external-slot"></i>External booking</span><span><i class="operating-slot"></i>Operating hours</span><span><i class="access-slot"></i>Agreement hours</span></div>
+      <section id="schedule-slots" class="schedule-calendar-wrap" aria-live="polite"></section>
     </section>
 
     <section class="sharing-pane" id="pane-manage" hidden>
@@ -51,7 +51,7 @@
         <h2>System administration setup</h2>
         <p class="catalog-message">Create institutions, assign user roles, and mark equipment as owned and shareable.</p>
         <form id="institution-form" class="share-form"><label class="terms-field">New institution name<input id="new-institution-name" maxlength="160" required /></label><button class="primary-link" type="submit">Create institution</button></form>
-        <form id="affiliation-form" class="share-form"><label>User account<select id="affiliation-user-id" required></select></label><label>Institution<select id="affiliation-institution" required></select></label><label>Role<select id="affiliation-role"><option>RESEARCHER</option><option>STUDENT</option><option>DEPARTMENT_HEAD</option><option>LAB_MANAGER</option><option>INSTITUTION_ADMIN</option></select></label><button class="primary-link" type="submit">Assign role</button></form>
+        <form id="affiliation-form" class="share-form"><label>User account<select id="affiliation-user-id" required></select></label><label>Institution<select id="affiliation-institution" required></select></label><label>Role<select id="affiliation-role"><option value="RESEARCHER_STUDENT">Researcher / Student</option><option value="DEPARTMENT_HEAD">Department Head</option><option>LAB_MANAGER</option><option>INSTITUTION_ADMIN</option></select></label><button class="primary-link" type="submit">Assign role</button></form>
         <form id="equipment-owner-form" class="share-form"><label>Equipment<select id="owner-equipment"></select></label><label>Owner institution<select id="owner-institution" required></select></label><label class="active-toggle"><input id="owner-shareable" type="checkbox" /> Shareable</label><button class="primary-link" type="submit">Assign equipment</button></form>
       </section>
       <section class="booking-panel">
@@ -75,7 +75,7 @@
     <button class="dialog-close" id="close-access" aria-label="Close">×</button><h2>Request equipment access</h2><p id="dialog-equipment" class="catalog-message"></p>
     <form id="access-form" class="share-form"><input id="request-equipment-id" type="hidden" /><label>Purpose<textarea id="request-purpose" maxlength="500" rows="4" required></textarea></label><label>Start date<input id="request-start" type="date" required /></label><label>End date<input id="request-end" type="date" required /></label><button class="primary-link" type="submit">Submit access request</button></form>
   </dialog>
-  <script src="/shared-ui.js?v=1" defer></script>
-  <script src="/sharing.js?v=1" defer></script>
+  <script src="/shared-ui.js?v=2" defer></script>
+  <script src="/sharing.js?v=2" defer></script>
 </body>
 </html>

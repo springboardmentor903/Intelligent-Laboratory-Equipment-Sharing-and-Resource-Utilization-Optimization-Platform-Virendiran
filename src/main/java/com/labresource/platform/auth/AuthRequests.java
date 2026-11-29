@@ -8,6 +8,9 @@ public final class AuthRequests {
         private String email;
         private String password;
         private Long institutionId;
+        private Long departmentId;
+        private String phone;
+        private String institutionName;
         private String role;
 
         public Register() { }
@@ -19,6 +22,12 @@ public final class AuthRequests {
         public void setPassword(String password) { this.password = password; }
         public Long getInstitutionId() { return institutionId; }
         public void setInstitutionId(Long institutionId) { this.institutionId = institutionId; }
+        public Long getDepartmentId() { return departmentId; }
+        public void setDepartmentId(Long departmentId) { this.departmentId = departmentId; }
+        public String getPhone() { return phone; }
+        public void setPhone(String phone) { this.phone = phone; }
+        public String getInstitutionName() { return institutionName; }
+        public void setInstitutionName(String institutionName) { this.institutionName = institutionName; }
         public String getRole() { return role; }
         public void setRole(String role) { this.role = role; }
     }
@@ -44,6 +53,8 @@ public final class AuthRequests {
         public String getPassword() { return password; }
         public void setPassword(String password) { this.password = password; }
     }
+
+    public record InstitutionAdminCreate(String name, String email, String password, Long institutionId) { }
 
     public static final class UserResponse {
         private User user;

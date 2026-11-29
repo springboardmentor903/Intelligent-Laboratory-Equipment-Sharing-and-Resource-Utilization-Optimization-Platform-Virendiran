@@ -14,7 +14,7 @@
 <body class="workspace-page">
   <header class="workspace-nav">
     <a class="brand" href="/dashboard.html"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M12 4h8M14 4v9l-7.2 12.2A2 2 0 0 0 8.5 28h15a2 2 0 0 0 1.7-2.8L18 13V4"/><path d="M10 22h12M13 17h6"/></svg></span><span>Lab Resource<span class="brand-light"> Platform</span></span></a>
-    <div class="nav-right"><a class="nav-admin" href="/bookings.html">My bookings</a><a class="nav-admin" href="/monitoring.html">Equipment status</a><a class="nav-admin" href="/admin.html">Admin approvals</a><span class="nav-user" id="nav-user">Loading account…</span><button class="outline-button" id="logout">Sign out</button></div>
+    <div class="nav-right"><a class="nav-admin" id="analytics-nav" href="/analytics.html" hidden>Sharing analytics</a><a class="nav-admin" id="partnership-nav" href="/analytics.html#partners" hidden>Partnership reports</a><a class="nav-admin" id="utilization-nav" href="/utilization.html" hidden>Utilization analytics</a><a class="nav-admin" href="/bookings.html">My bookings</a><a class="nav-admin" id="waitlist-nav" href="/my-waitlist.html" hidden>My waitlist</a><a class="nav-admin" id="approvals-nav" href="/approvals.html" hidden>Approvals</a><a class="nav-admin" href="/monitoring.html">Equipment status</a><a class="nav-admin" href="/admin.html" id="admin-dashboard-nav">Admin dashboard</a><span class="nav-user" id="nav-user">Loading account…</span><button class="outline-button" id="logout">Sign out</button></div>
   </header>
   <main class="dashboard-wrap">
     <div class="dashboard-kicker"><span></span> YOUR WORKSPACE</div>
@@ -27,6 +27,6 @@
     <section class="instrument-grid" id="instrument-grid" aria-label="Laboratory instruments"></section>
     <p class="dashboard-foot">Signed in as <strong id="user-email"></strong></p>
   </main>
-  <script src="/dashboard.js?v=2" defer></script>
+  <script src="/dashboard.js?v=5" defer></script>
 </body>
 </html>

@@ -24,12 +24,13 @@ public class AuthController {
     public ResponseEntity<AuthRequests.RegistrationResponse> register(@RequestBody(required = false) AuthRequests.Register request) {
         User user = authService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(new AuthRequests.RegistrationResponse(
-            user, "pending", "Your account was created and is waiting for admin approval."));
+            user, "active", "Your researcher/student account is ready. Sign in to continue."));
     }
 
     @PostMapping("/login")
     public AuthRequests.UserResponse login(@RequestBody(required = false) AuthRequests.Login request, HttpSession session) {
         User user = authService.login(request);
+        session.removeAttribute("authenticatedAdmin");
         session.setAttribute(SESSION_USER, user);
         return new AuthRequests.UserResponse(user);
     }
