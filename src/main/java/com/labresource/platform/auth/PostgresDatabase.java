@@ -11,6 +11,7 @@ import com.zaxxer.hikari.HikariDataSource;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.net.URI;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -27,9 +28,10 @@ public class PostgresDatabase {
     public PostgresDatabase(@Value("${spring.datasource.url}") String url,
                             @Value("${spring.datasource.username}") String username,
                             @Value("${spring.datasource.password}") String password) {
-        this.url = url;
+        String jdbcUrl = normalizeJdbcUrl(url);
+        this.url = jdbcUrl;
         HikariConfig config = new HikariConfig();
-        config.setJdbcUrl(url);
+        config.setJdbcUrl(jdbcUrl);
         config.setUsername(username);
         config.setPassword(password);
         config.setPoolName("lab-resource-postgres");
@@ -41,6 +43,26 @@ public class PostgresDatabase {
         config.addDataSourceProperty("connectTimeout", 5);
         config.addDataSourceProperty("socketTimeout", 15);
         this.dataSource = new HikariDataSource(config);
+    }
+
+    /** Render supplies PostgreSQL URLs as postgres:// or postgresql:// URIs. */
+    private static String normalizeJdbcUrl(String value) {
+        if (value == null || value.isBlank()) throw new IllegalArgumentException("DB_URL is required.");
+        if (value.startsWith("jdbc:postgresql:")) return value;
+        if (!value.startsWith("postgres://") && !value.startsWith("postgresql://")) return value;
+        try {
+            URI uri = URI.create(value);
+            if (uri.getHost() == null || uri.getRawPath() == null || uri.getRawPath().equals("/")) {
+                throw new IllegalArgumentException("DB_URL must include a PostgreSQL host and database name.");
+            }
+            String host = uri.getHost();
+            String port = uri.getPort() < 0 ? "" : ":" + uri.getPort();
+            String query = uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery();
+            // Credentials are supplied separately with DB_USER and DB_PASSWORD. Never log them from the URL.
+            return "jdbc:postgresql://" + host + port + uri.getRawPath() + query;
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("DB_URL must be a valid PostgreSQL JDBC URL or connection URI.", e);
+        }
     }
 
     @PostConstruct

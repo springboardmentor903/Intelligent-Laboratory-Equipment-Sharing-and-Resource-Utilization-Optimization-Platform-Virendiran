@@ -1,0 +1,44 @@
+services:
+  - type: web
+    name: lab-resource-platform-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    envVars:
+      - key: DB_URL
+        fromDatabase:
+          name: lab-resource-platform-db
+          property: connectionString
+      - key: DB_USER
+        fromDatabase:
+          name: lab-resource-platform-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: lab-resource-platform-db
+          property: password
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: FILE_STORAGE_PROVIDER
+        value: local
+      - key: FILE_STORAGE_LOCAL_DIRECTORY
+        value: /tmp/lab-resource-uploads
+      - key: FILE_STORAGE_LOCAL_SIGNING_SECRET
+        generateValue: true
+      - key: DEMO_DATA_ENABLED
+        value: "false"
+      - key: PLATFORM_TIME_ZONE
+        value: Asia/Kolkata
+
+databases:
+  - name: lab-resource-platform-db
+    plan: free
+    region: singapore
+    databaseName: labresource
+    user: labresource

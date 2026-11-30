@@ -1,4 +1,4 @@
-const monitoring = { page:0,size:12,status:'',admin:false,manager:false,socket:null,retry:null,retryCount:0,closed:false };
+const monitoring = { page:0,size:12,status:'',admin:false,manager:false,socket:null,retry:null,retryCount:0,poll:null,closed:false };
 let utilizationEnabled=false;
 const monitor$ = selector => document.querySelector(selector);
 function statusMessage(text,error=false){const node=monitor$('#monitor-message');node.textContent=text;node.classList.toggle('error',error);}
@@ -36,13 +36,14 @@ function socketState(text,connected){const el=monitor$('#socket-state');el.textC
 function connectSocket(){
   if(monitoring.closed||monitoring.socket&&[WebSocket.OPEN,WebSocket.CONNECTING].includes(monitoring.socket.readyState))return;
   const scheme=location.protocol==='https:'?'wss':'ws';const socket=new WebSocket(`${scheme}://${location.host}/ws/equipment`);monitoring.socket=socket;
-  socket.addEventListener('open',()=>{monitoring.retryCount=0;socketState('Live updates connected.',true);loadStatus();});
+  socket.addEventListener('open',()=>{monitoring.retryCount=0;if(monitoring.poll){clearInterval(monitoring.poll);monitoring.poll=null;}socketState('Live updates connected.',true);loadStatus();});
   socket.addEventListener('message',event=>{try{const message=JSON.parse(event.data);if(message.type==='equipment-status-changed')loadStatus();}catch{}});
   socket.addEventListener('error',()=>socket.close());
   socket.addEventListener('close',()=>{
     if(monitoring.socket===socket)monitoring.socket=null;
     if(monitoring.closed)return;
-    socketState('Live updates disconnected. Reconnecting…',false);
+    if(!monitoring.poll){monitoring.poll=setInterval(loadStatus,15000);}
+    socketState('Live connection unavailable. Refreshing status every 15 seconds.',false);
     const delay=Math.min(30_000,1000*(2**monitoring.retryCount++));
     monitoring.retry=setTimeout(connectSocket,delay);
   });
@@ -62,5 +63,5 @@ monitor$('#monitor-status').addEventListener('change',event=>{monitoring.status=
 monitor$('#monitor-refresh').addEventListener('click',loadStatus);
 monitor$('#monitor-previous').addEventListener('click',()=>{monitoring.page=Math.max(0,monitoring.page-1);loadStatus();});
 monitor$('#monitor-next').addEventListener('click',()=>{monitoring.page++;loadStatus();});
-window.addEventListener('pagehide',()=>{monitoring.closed=true;if(monitoring.retry)clearTimeout(monitoring.retry);if(monitoring.socket){const socket=monitoring.socket;monitoring.socket=null;socket.close(1000,'Page closed.');}});
+window.addEventListener('pagehide',()=>{monitoring.closed=true;if(monitoring.retry)clearTimeout(monitoring.retry);if(monitoring.poll)clearInterval(monitoring.poll);if(monitoring.socket){const socket=monitoring.socket;monitoring.socket=null;socket.close(1000,'Page closed.');}});
 initializeMonitoring();
