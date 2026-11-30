@@ -32,7 +32,9 @@ services:
       - key: FILE_STORAGE_LOCAL_SIGNING_SECRET
         generateValue: true
       - key: DEMO_DATA_ENABLED
-        value: "false"
+        value: "true"
+      - key: DEMO_DATA_PASSWORD
+        generateValue: true
       - key: PLATFORM_TIME_ZONE
         value: Asia/Kolkata
 

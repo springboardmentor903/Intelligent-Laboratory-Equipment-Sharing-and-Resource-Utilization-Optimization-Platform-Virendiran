@@ -19,13 +19,15 @@ import java.util.*;
 @ConditionalOnProperty(name = "app.demo-data.enabled", havingValue = "true")
 public class DemoDataInitializer implements CommandLineRunner {
     private static final Logger log = LoggerFactory.getLogger(DemoDataInitializer.class);
-    private static final String DEMO_PASSWORD = "DemoAccess123!";
     private final PostgresDatabase database;
     private final PasswordHasher passwordHasher;
+    private final String demoPassword;
 
-    public DemoDataInitializer(PostgresDatabase database, PasswordHasher passwordHasher) {
+    public DemoDataInitializer(PostgresDatabase database, PasswordHasher passwordHasher,
+            @org.springframework.beans.factory.annotation.Value("${app.demo-data.password:}") String demoPassword) {
         this.database = database;
         this.passwordHasher = passwordHasher;
+        this.demoPassword = demoPassword;
     }
 
     @Override
@@ -41,10 +43,13 @@ public class DemoDataInitializer implements CommandLineRunner {
                     log.info("DEMO_DATA_ALREADY_PRESENT seed=milestone-demo-v1");
                     return;
                 }
+                if (demoPassword == null || demoPassword.length() < 12) {
+                    throw new IllegalStateException("DEMO_DATA_ENABLED requires DEMO_DATA_PASSWORD with at least 12 characters.");
+                }
                 seed(c);
                 try (PreparedStatement p = c.prepareStatement("INSERT INTO demo_data_seed(seed_key) VALUES('milestone-demo-v1')")) { p.executeUpdate(); }
                 c.commit();
-                log.info("DEMO_DATA_READY localInstitution={} partnerInstitution={} demoPassword={}", "Local Research Institution", "Partner Research Institute", DEMO_PASSWORD);
+                log.info("DEMO_DATA_READY localInstitution={} partnerInstitution={}", "Local Research Institution", "Partner Research Institute");
             } catch (Exception e) {
                 c.rollback();
                 throw e;
@@ -233,7 +238,7 @@ public class DemoDataInitializer implements CommandLineRunner {
     private void setDepartmentHead(Connection c, long department, long user) throws SQLException { execute(c, "UPDATE departments SET head_user_id=? WHERE id=?", user, department); }
     private long user(Connection c, String name, String email, long institution, long department, String role, boolean approved) throws SQLException {
         String salt = passwordHasher.newSalt();
-        return scalar(c, "INSERT INTO users(name,email,password_hash,password_salt,is_approved,institution_id,role,is_active,department_id) VALUES(?,?,?,?,?,?,?,TRUE,?) ON CONFLICT(email) DO UPDATE SET name=EXCLUDED.name,password_hash=EXCLUDED.password_hash,password_salt=EXCLUDED.password_salt,is_approved=EXCLUDED.is_approved,institution_id=EXCLUDED.institution_id,role=EXCLUDED.role,is_active=TRUE,department_id=EXCLUDED.department_id RETURNING id", name, email, passwordHasher.hash(DEMO_PASSWORD, salt), salt, approved, institution, role, department);
+        return scalar(c, "INSERT INTO users(name,email,password_hash,password_salt,is_approved,institution_id,role,is_active,department_id) VALUES(?,?,?,?,?,?,?,TRUE,?) ON CONFLICT(email) DO UPDATE SET name=EXCLUDED.name,password_hash=EXCLUDED.password_hash,password_salt=EXCLUDED.password_salt,is_approved=EXCLUDED.is_approved,institution_id=EXCLUDED.institution_id,role=EXCLUDED.role,is_active=TRUE,department_id=EXCLUDED.department_id RETURNING id", name, email, passwordHasher.hash(demoPassword, salt), salt, approved, institution, role, department);
     }
     private long instrument(Connection c, long institution, long department, String tag, String name, String category, String location, String description, String status, boolean shareable, boolean approval, double hourly, int purchaseYear, double purchaseCost) throws SQLException {
         return scalar(c, "INSERT INTO instruments(name,category,location,status,description,asset_tag,owner_institution_id,is_shareable,requires_approval,department_id,manufacturer,model,serial_number,hourly_cost,specifications,purchase_date,purchase_cost,utilization_target_percent) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,70) ON CONFLICT(asset_tag) WHERE asset_tag IS NOT NULL DO UPDATE SET name=EXCLUDED.name,category=EXCLUDED.category,location=EXCLUDED.location,status=EXCLUDED.status,description=EXCLUDED.description,owner_institution_id=EXCLUDED.owner_institution_id,is_shareable=EXCLUDED.is_shareable,requires_approval=EXCLUDED.requires_approval,department_id=EXCLUDED.department_id,hourly_cost=EXCLUDED.hourly_cost,purchase_date=EXCLUDED.purchase_date,purchase_cost=EXCLUDED.purchase_cost RETURNING id", name, category, location, status, description, tag, institution, shareable, approval, department, "Lab Resource Demo", "DEMO-" + tag.substring(tag.length() - 3), "SN-" + tag, BigDecimal.valueOf(hourly), "Demonstration equipment record", LocalDate.of(purchaseYear, 6, 15), BigDecimal.valueOf(purchaseCost));
