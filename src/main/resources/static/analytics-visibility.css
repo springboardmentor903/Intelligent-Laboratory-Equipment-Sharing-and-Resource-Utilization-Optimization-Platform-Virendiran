@@ -1,0 +1,4 @@
+/* Keep the system-only institution selector hidden for institution admins. */
+#institution-filter-wrap[hidden] {
+  display: none !important;
+}
