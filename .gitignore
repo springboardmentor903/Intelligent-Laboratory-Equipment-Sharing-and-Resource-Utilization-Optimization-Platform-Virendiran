@@ -1,5 +1,6 @@
 # Build output and locally downloaded Maven distribution
 /target/
+/uploads/
 /apache-maven-*/
 /.mvn/
 

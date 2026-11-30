@@ -33,6 +33,20 @@ public class MaintenanceFileService {
 
     public Map<String,Object> link(User user,boolean system,long fileId){requireUser(user,system);try(Connection c=database.open()){Map<String,Object> file=loadFile(c,fileId);if(!Boolean.TRUE.equals(file.get("is_active")))throw missing("File not found.");authorizeExisting(c,user,file);return Map.of("url",presigned(fileId,user,system),"expiresInSeconds",600,"filename",file.get("original_filename"));}catch(SQLException e){throw new IllegalStateException("Could not create the private file link.",e);}}
 
+    public DownloadedFile downloadLocal(User user,boolean system,long fileId,long expires,String signature){
+        requireUser(user,system);
+        if(!storage.isLocal())throw missing("File not found.");
+        if(!storage.isValidLocalLink(fileId,expires,signature))throw forbidden("This private file link is invalid or expired. Request a new link.");
+        try(Connection c=database.open()){
+            Map<String,Object> file=loadFile(c,fileId);
+            if(!Boolean.TRUE.equals(file.get("is_active")))throw missing("File not found.");
+            authorizeExisting(c,user,file);
+            return new DownloadedFile((String)file.get("original_filename"),(String)file.get("content_type"),storage.readLocal((String)file.get("object_key")));
+        }catch(SQLException e){throw new IllegalStateException("Could not retrieve the private file.",e);}
+    }
+
+    public record DownloadedFile(String filename,String contentType,byte[] bytes){}
+
     public void delete(User user,boolean system,long fileId){requireUser(user,system);try(Connection c=database.open()){Map<String,Object> file=loadFile(c,fileId);authorizeDelete(c,user,file);String key=(String)file.get("object_key");markInactive(c,fileId);try{storage.delete(key);}catch(RuntimeException e){restoreActive(c,fileId);throw e;}deleteRow(c,fileId);}catch(SQLException e){throw new IllegalStateException("Could not delete the file reference.",e);}}
 
     private void authorizeUpload(Connection c,User user,long equipment,Long orderId,String category)throws SQLException{long owner=owner(c,equipment);if(owner!=user.institutionId())throw forbidden("Files can only be uploaded for your institution's equipment.");if("EQUIPMENT_DOCUMENT".equals(category)){requireManager(user);if(orderId!=null)throw bad("Equipment manuals do not use a work order id.");return;}if(orderId==null)throw bad("A work order id is required for a calibration certificate or maintenance report.");Map<String,Object> order=workOrder(c,orderId);if(((Number)order.get("equipment_id")).longValue()!=equipment)throw bad("The work order does not belong to the selected equipment.");if(!canWorkOrder(user,order))throw forbidden("Only the Lab Manager or assigned technician can upload to this work order.");if("CALIBRATION_CERTIFICATE".equals(category)&&(!"CALIBRATION".equals(order.get("type"))||!"COMPLETED".equals(order.get("status"))))throw new BookingService.BookingException(409,"Calibration certificates can be uploaded after a calibration work order is completed.");}
@@ -49,7 +63,7 @@ public class MaintenanceFileService {
     private void markInactive(Connection c,long id)throws SQLException{try(PreparedStatement q=c.prepareStatement("UPDATE maintenance_files SET is_active=FALSE WHERE id=?")){q.setLong(1,id);q.executeUpdate();}}
     private void restoreActive(Connection c,long id){try(PreparedStatement q=c.prepareStatement("UPDATE maintenance_files SET is_active=TRUE WHERE id=?")){q.setLong(1,id);q.executeUpdate();}catch(SQLException ignored){}}
     private void deleteRow(Connection c,long id)throws SQLException{try(PreparedStatement q=c.prepareStatement("DELETE FROM maintenance_files WHERE id=?")){q.setLong(1,id);q.executeUpdate();}}
-    private String presigned(long id,User user,boolean system){try(Connection c=database.open()){Map<String,Object> file=loadFile(c,id);authorizeExisting(c,user,file);return storage.presignedGet((String)file.get("object_key"));}catch(SQLException e){throw new IllegalStateException("Could not read file metadata.",e);}}
+    private String presigned(long id,User user,boolean system){try(Connection c=database.open()){Map<String,Object> file=loadFile(c,id);authorizeExisting(c,user,file);return storage.viewUrl(id,(String)file.get("object_key"));}catch(SQLException e){throw new IllegalStateException("Could not read file metadata.",e);}}
     private Map<String,Object> publicFile(Map<String,Object> row){Map<String,Object> out=new LinkedHashMap<>();for(String key:List.of("id","equipment_id","work_order_id","category","original_filename","content_type","file_size","uploaded_by","created_at"))if(row.containsKey(key))out.put(key,row.get(key));return out;}
     private Map<String,Object> row(ResultSet r)throws SQLException{Map<String,Object> out=new LinkedHashMap<>();ResultSetMetaData md=r.getMetaData();for(int i=1;i<=md.getColumnCount();i++)out.put(md.getColumnLabel(i),r.getObject(i));return out;}
     private String safeFilename(String raw){String value=raw==null?"upload":raw.replace('\\','/');value=value.substring(value.lastIndexOf('/')+1).replaceAll("[^A-Za-z0-9._-]","_");if(value.isBlank()||value.length()>255)value="upload";return value;}
