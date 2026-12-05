@@ -1,0 +1,14 @@
+<link rel="stylesheet" href="/milestone3.css" />
+<main class="dashboard-wrap m3-dashboard">
+  <div class="dashboard-kicker"><span></span> DEPARTMENT OVERVIEW</div>
+  <h1>Department Head workspace</h1>
+  <p class="dashboard-intro">Department-scoped equipment utilization, bookings, maintenance, calibration, and sharing requests.</p>
+  <form class="m3-filters" id="department-filters"><label>From <input type="date" id="department-from" required></label><label>To <input type="date" id="department-to" required></label><button class="primary-link" type="submit">Apply</button></form>
+  <p class="m3-message" id="department-message" role="status">Loading your department overview...</p>
+  <section class="m3-grid" id="department-summary"></section>
+  <section class="m3-section m3-card"><h2>Utilization heatmap</h2><div id="department-heatmap" class="m3-heatmap"></div></section>
+  <section class="m3-grid-two"><article class="m3-card"><h2>High-demand equipment</h2><div id="department-demand" class="m3-list"></div></article><article class="m3-card"><h2>Maintenance workload</h2><div id="department-workorders" class="m3-status-list"></div><h3>Equipment under maintenance</h3><div id="department-maintenance" class="m3-list"></div></article></section>
+  <section class="m3-grid-two"><article class="m3-card"><h2>Calibration overview</h2><div id="department-calibration" class="m3-status-list"></div><h3>Schedules due soon</h3><div id="department-schedules" class="m3-list"></div></article><article class="m3-card"><h2>Department sharing requests</h2><p>Requests submitted by your department are shown for review visibility. Institution Administrators make the decision.</p><div id="department-sharing" class="m3-list"></div><a href="/workspace.html#%2Fsharing.html?requestView=department%23requests">Open department requests</a></article></section>
+  <section class="m3-card"><h2>Quick access</h2><div class="m3-links"><a href="/workspace.html#%2Fbookings.html">Bookings</a><a href="/workspace.html#%2Fmy-waitlist.html">My Waitlist</a><a href="/workspace.html#%2Futilization.html">Utilization Analytics</a><a href="/workspace.html#%2Fmaintenance.html">Maintenance center</a><a href="/workspace.html#%2Fsharing.html#discover">Shared Equipment</a></div></section>
+</main>
+<script src="/department-dashboard.js?v=1"></script>

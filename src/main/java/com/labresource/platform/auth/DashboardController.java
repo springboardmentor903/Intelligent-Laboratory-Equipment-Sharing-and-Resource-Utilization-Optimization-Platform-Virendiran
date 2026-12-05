@@ -16,10 +16,12 @@ import java.util.Map;
 public class DashboardController {
     private final DashboardService dashboards;
     private final PostgresDatabase database;
-    public DashboardController(DashboardService dashboards,PostgresDatabase database){this.dashboards=dashboards;this.database=database;}
+    private final TechnicianTaskService technicianTasks;
+    public DashboardController(DashboardService dashboards,PostgresDatabase database,TechnicianTaskService technicianTasks){this.dashboards=dashboards;this.database=database;this.technicianTasks=technicianTasks;}
     private User user(HttpSession s){return s.getAttribute("authenticatedUser") instanceof User u?u:null;}
     private boolean system(HttpSession s){return Boolean.TRUE.equals(s.getAttribute("authenticatedAdmin"));}
     @GetMapping("/researcher") public ResponseEntity<?> researcher(HttpSession s){return ResponseEntity.ok(dashboards.researcher(user(s)));}
+    @GetMapping("/technician") public ResponseEntity<?> technician(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="100") int size,HttpSession s){return ResponseEntity.ok(technicianTasks.myTasks(user(s),system(s),null,null,null,page,size));}
     @GetMapping("/manager") public ResponseEntity<?> manager(@RequestParam(required=false) Long departmentId,@RequestParam(required=false) LocalDate from,@RequestParam(required=false) LocalDate to,HttpSession s){return ResponseEntity.ok(dashboards.manager(user(s),departmentId,from,to));}
     @GetMapping("/institution") public ResponseEntity<?> institution(@RequestParam(required=false) Long institutionId,HttpSession s){return ResponseEntity.ok(dashboards.institution(user(s),system(s),institutionId));}
     @GetMapping("/institution/procurement") public ResponseEntity<?> procurement(@RequestParam(required=false) Long institutionId,HttpSession s){return ResponseEntity.ok(dashboards.procurement(user(s),system(s),institutionId));}

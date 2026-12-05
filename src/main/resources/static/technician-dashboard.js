@@ -1,0 +1,12 @@
+(()=>{
+  const $=s=>document.querySelector(s),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),when=x=>x?new Date(x).toLocaleString(): 'Not scheduled';
+  const labels={OVERDUE:'Overdue',TODAY:'Today',THIS_WEEK:'This week',LATER:'Later'};
+  async function load(event){event?.preventDefault();const message=$('#technician-message');message.textContent='Loading your assigned tasks...';try{
+    const params=new URLSearchParams({page:'0',size:'100'});for(const [key,id] of [['status','technician-status'],['priority','technician-priority'],['keyword','technician-keyword']]){const value=$('#'+id).value.trim();if(value)params.set(key,value)}
+    const response=await fetch('/api/dashboard/technician?'+params,{credentials:'same-origin'}),data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load technician tasks.');
+    const counts=data.statusCounts||{},items=data.items||[];$('#technician-summary').innerHTML=[['Open',Number(counts.OPEN||0)+Number(counts.ASSIGNED||0)],['In progress',counts.IN_PROGRESS||0],['Overdue',data.overdueCount||0],['Active tasks',items.length]].map(([name,value])=>`<article class="m3-stat"><span>${name}</span><strong>${value}</strong></article>`).join('');
+    const groups=data.groups||{};$('#technician-groups').innerHTML=Object.keys(labels).map(group=>{const tasks=(groups[group]||[]).filter(task=>{const status=$('#technician-status').value;return !status||task.status===status});return `<section class="m3-section"><h3>${labels[group]} <span class="m3-pill">${tasks.length}</span></h3>${tasks.length?`<div class="m3-list">${tasks.map(task=>`<article class="m3-row"><div><strong>${esc(task.work_order_number)} · ${esc(task.equipment_name)}</strong><small>${esc(task.type)} · ${esc(task.title)}</small><small>${esc(when(task.scheduled_at))}</small></div><span class="m3-pill">${esc(task.priority)} · ${esc(task.status)}</span>${task.overdue?'<span class="m3-alert">Overdue</span>':''}</article>`).join('')}</div>`:'<p class="m3-empty">No tasks in this group.</p>'}</section>`}).join('');
+    message.textContent=`Showing ${items.length} assigned active task${items.length===1?'':'s'}.`;
+  }catch(error){message.innerHTML=`${esc(error.message)} <button type="button" id="technician-retry">Retry</button>`;$('#technician-retry')?.addEventListener('click',()=>load())}}
+  $('#technician-filters').addEventListener('submit',load);load();
+})();

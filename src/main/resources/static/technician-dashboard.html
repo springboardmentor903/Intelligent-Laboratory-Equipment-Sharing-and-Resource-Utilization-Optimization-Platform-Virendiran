@@ -1,0 +1,23 @@
+<link rel="stylesheet" href="/milestone3.css" />
+<main class="dashboard-wrap m3-dashboard">
+  <div class="dashboard-kicker"><span></span> TECHNICIAN WORKSPACE</div>
+  <h1>My tasks</h1>
+  <p class="dashboard-intro">Your assigned maintenance and calibration work, grouped by urgency.</p>
+  <p class="m3-message" id="technician-message" role="status">Loading your tasks...</p>
+  <section class="m3-grid" id="technician-summary"></section>
+  <section class="m3-section m3-card">
+    <div class="m3-section-head"><h2>Assigned tasks</h2><a href="/workspace.html#%2Fmaintenance.html?view=tasks">Open task controls</a></div>
+    <form class="m3-filters" id="technician-filters">
+      <label>Status <select id="technician-status"><option value="">All active tasks</option><option>OPEN</option><option>ASSIGNED</option><option>IN_PROGRESS</option></select></label>
+      <label>Priority <select id="technician-priority"><option value="">All priorities</option><option>URGENT</option><option>HIGH</option><option>MEDIUM</option><option>LOW</option></select></label>
+      <label>Search <input id="technician-keyword" type="search" placeholder="Work order or equipment"></label>
+      <button class="primary-link" type="submit">Filter</button>
+    </form>
+    <div id="technician-groups"></div>
+  </section>
+  <section class="m3-grid-two">
+    <article class="m3-card"><h2>Task actions</h2><p>Start and complete assigned work orders, enter calibration results, and attach reports from the maintenance task view.</p><a class="primary-link" href="/workspace.html#%2Fmaintenance.html?view=tasks">Go to My Tasks</a></article>
+    <article class="m3-card"><h2>Equipment status</h2><p>Check current equipment availability and live status before beginning work.</p><a href="/workspace.html#%2Fmonitoring.html">Open Live Monitoring</a></article>
+  </section>
+</main>
+<script src="/technician-dashboard.js?v=1"></script>

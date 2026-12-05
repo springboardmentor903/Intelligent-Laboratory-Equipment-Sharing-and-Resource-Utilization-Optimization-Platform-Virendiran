@@ -6,8 +6,8 @@
   const signOut = document.querySelector('#workspace-signout');
   const nativeHistory = window.history;
   const nativeDocument = window.document;
-  const routePaths = new Set(['/','/index.html','/dashboard.html','/bookings.html','/monitoring.html','/utilization.html','/my-waitlist.html','/approvals.html','/sharing.html','/analytics.html','/partnership.html','/admin.html','/institution-admin-login.html','/maintenance.html','/finance.html','/notifications.html','/notification-preferences.html','/profile.html','/researcher-dashboard.html','/manager-dashboard.html','/institution-dashboard.html','/reports.html']);
-  const routeIds = {'/':'login','/index.html':'login','/dashboard.html':'catalog','/bookings.html':'bookings','/monitoring.html':'monitoring','/utilization.html':'utilization','/my-waitlist.html':'waitlist','/approvals.html':'approvals','/sharing.html':'sharing','/analytics.html':'analytics','/partnership.html':'partnership','/admin.html':'admin','/institution-admin-login.html':'institution-admin-login','/maintenance.html':'maintenance','/finance.html':'finance','/notifications.html':'notifications','/notification-preferences.html':'notification-preferences','/profile.html':'profile','/researcher-dashboard.html':'researcher-dashboard','/manager-dashboard.html':'manager-dashboard','/institution-dashboard.html':'institution-dashboard','/reports.html':'reports'};
+  const routePaths = new Set(['/','/index.html','/dashboard.html','/bookings.html','/monitoring.html','/utilization.html','/my-waitlist.html','/approvals.html','/sharing.html','/analytics.html','/partnership.html','/admin.html','/institution-admin-login.html','/maintenance.html','/finance.html','/notifications.html','/notification-preferences.html','/profile.html','/researcher-dashboard.html','/manager-dashboard.html','/institution-dashboard.html','/department-dashboard.html','/technician-dashboard.html','/reports.html']);
+  const routeIds = {'/':'login','/index.html':'login','/dashboard.html':'catalog','/bookings.html':'bookings','/monitoring.html':'monitoring','/utilization.html':'utilization','/my-waitlist.html':'waitlist','/approvals.html':'approvals','/sharing.html':'sharing','/analytics.html':'analytics','/partnership.html':'partnership','/admin.html':'admin','/institution-admin-login.html':'institution-admin-login','/maintenance.html':'maintenance','/finance.html':'finance','/notifications.html':'notifications','/notification-preferences.html':'notification-preferences','/profile.html':'profile','/researcher-dashboard.html':'researcher-dashboard','/manager-dashboard.html':'manager-dashboard','/institution-dashboard.html':'institution-dashboard','/department-dashboard.html':'department-dashboard','/technician-dashboard.html':'technician-dashboard','/reports.html':'reports'};
   let user = null;
   let systemAdmin = false;
   let virtualUrl = new URL('/dashboard.html', location.origin);
@@ -15,7 +15,9 @@
 
   const links = [
     {group:'My workspace',label:'Dashboard',url:'/researcher-dashboard.html',roles:['RESEARCHER_STUDENT']},
-    {group:'My workspace',label:'Manager dashboard',url:'/manager-dashboard.html',roles:['LAB_MANAGER','DEPARTMENT_HEAD']},
+    {group:'My workspace',label:'Lab Manager dashboard',url:'/manager-dashboard.html',roles:['LAB_MANAGER']},
+    {group:'My workspace',label:'Department Head dashboard',url:'/department-dashboard.html',roles:['DEPARTMENT_HEAD']},
+    {group:'My workspace',label:'Technician dashboard',url:'/technician-dashboard.html',roles:['LAB_TECHNICIAN']},
     {group:'My workspace',label:'Institution dashboard',url:'/institution-dashboard.html',roles:['INSTITUTION_ADMIN'],system:true},
     {group:'Milestone 3 · Dashboards and Reports',label:'Reports and exports',url:'/reports.html',roles:['INSTITUTION_ADMIN','LAB_MANAGER','DEPARTMENT_HEAD'],system:true},
     {group:'Milestone 1 · Resource platform',label:'Equipment catalog and details',url:'/dashboard.html',roles:'signed'},
@@ -35,6 +37,7 @@
     {group:'Session 5 · Sharing Analytics and Partnership Reports',label:'Sharing Analytics',url:'/analytics.html',roles:['INSTITUTION_ADMIN'],system:true},
     {group:'Session 5 · Sharing Analytics and Partnership Reports',label:'Partnership Report',url:'/analytics.html#partners',roles:['INSTITUTION_ADMIN'],system:true},
     {group:'Milestone 3 · Maintenance and Downtime',label:'Maintenance center',url:'/maintenance.html',roles:['RESEARCHER_STUDENT','DEPARTMENT_HEAD','LAB_TECHNICIAN','LAB_MANAGER','INSTITUTION_ADMIN'],requireInstitution:true},
+    {group:'Milestone 3 · Maintenance and Downtime',label:'My Tasks',url:'/maintenance.html?view=tasks',roles:['LAB_TECHNICIAN'],requireInstitution:true},
     {group:'Milestone 3 · Usage Costs and Billing',label:'Usage costs and invoices',url:'/finance.html',roles:['RESEARCHER_STUDENT','DEPARTMENT_HEAD','INSTITUTION_ADMIN'],system:true,requireInstitution:true},
     {group:'Milestone 3 · Notifications and Alerts',label:'Notification Center',url:'/notifications.html',roles:['RESEARCHER_STUDENT','DEPARTMENT_HEAD','LAB_TECHNICIAN','LAB_MANAGER','INSTITUTION_ADMIN'],requireInstitution:false},
     {group:'Milestone 3 · Notifications and Alerts',label:'Notification preferences',url:'/notification-preferences.html',roles:['RESEARCHER_STUDENT','DEPARTMENT_HEAD','LAB_TECHNICIAN','LAB_MANAGER','INSTITUTION_ADMIN']},
@@ -75,7 +78,9 @@
     if(id==='finance')return Boolean(systemAdmin||user&&user.institutionId&&['RESEARCHER_STUDENT','DEPARTMENT_HEAD','INSTITUTION_ADMIN'].includes(user.role));
     if(id==='notifications'||id==='notification-preferences'||id==='profile')return Boolean(user);
     if(id==='researcher-dashboard')return Boolean(user&&user.role==='RESEARCHER_STUDENT');
-    if(id==='manager-dashboard')return Boolean(user&&['LAB_MANAGER','DEPARTMENT_HEAD'].includes(user.role));
+    if(id==='manager-dashboard')return Boolean(user&&user.role==='LAB_MANAGER');
+    if(id==='department-dashboard')return Boolean(user&&user.role==='DEPARTMENT_HEAD');
+    if(id==='technician-dashboard')return Boolean(user&&user.role==='LAB_TECHNICIAN');
     if(id==='institution-dashboard')return Boolean(systemAdmin||user&&user.role==='INSTITUTION_ADMIN');
     if(id==='reports')return Boolean(systemAdmin||user&&['INSTITUTION_ADMIN','LAB_MANAGER','DEPARTMENT_HEAD'].includes(user.role));
     if(id==='catalog'||id==='monitoring'||id==='sharing')return Boolean(user||systemAdmin);
