@@ -1,6 +1,7 @@
 services:
   - type: web
     name: lab-resource-platform-api
+    autoDeployTrigger: commit
     runtime: docker
     plan: free
     region: singapore
