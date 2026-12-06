@@ -20,6 +20,8 @@ public class ApiExceptionHandler {
     public ResponseEntity<Map<String,String>> invalidParameter(Exception ex){return ResponseEntity.badRequest().body(Map.of("error","A required query or path parameter is missing or invalid."));}
     @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
     public ResponseEntity<Map<String,String>> uploadTooLarge(){return ResponseEntity.badRequest().body(Map.of("error","File is larger than the 10 MB limit."));}
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<Void> missingStaticResource(org.springframework.web.servlet.resource.NoResourceFoundException ex){log.warn("STATIC_RESOURCE_NOT_FOUND path={}",ex.getResourcePath());return ResponseEntity.notFound().build();}
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String,String>> unexpected(Exception ex){log.error("API_REQUEST_FAILED reason={}",ex.getMessage(),ex);return ResponseEntity.internalServerError().body(Map.of("error","The request could not be completed. Check the application log for details."));}
 }
