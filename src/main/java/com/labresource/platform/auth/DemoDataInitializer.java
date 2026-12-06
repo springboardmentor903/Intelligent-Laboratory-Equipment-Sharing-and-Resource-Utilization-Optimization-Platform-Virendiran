@@ -77,7 +77,6 @@ public class DemoDataInitializer implements CommandLineRunner {
         long partnerUser = user(c, "Partner Researcher", "demo.partner@labresource.local", partner, partnerBio, "RESEARCHER_STUDENT", true);
         long pendingHead = user(c, "Pending Department Head", "demo.pending.head@labresource.local", local, imaging, "DEPARTMENT_HEAD", false);
         setDepartmentHead(c, bio, head);
-        setDepartmentHead(c, imaging, pendingHead);
         execute(c, "INSERT INTO department_head_requests(user_id,department_id,institution_id,status) VALUES(?,?,?,'PENDING') ON CONFLICT DO NOTHING", pendingHead, imaging, local);
 
         Map<String, Long> equipment = seedEquipment(c, local, bio, analytics, imaging);
