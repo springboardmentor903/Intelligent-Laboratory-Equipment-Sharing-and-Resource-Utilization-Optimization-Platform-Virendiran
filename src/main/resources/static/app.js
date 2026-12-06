@@ -119,7 +119,8 @@ form.addEventListener('submit', async event => {
     }
     form.reset();
     showNotice(`You're signed in as ${result.user.name}. Your lab workspace is ready.`, 'success');
-    window.location.assign('/workspace.html#%2Fdashboard.html');
+    const home=['INSTITUTION_ADMIN','DEPARTMENT_HEAD','LAB_TECHNICIAN','LAB_MANAGER'].includes(result.user?.role)?'/access-center.html':'/dashboard.html';
+    window.location.assign(`/workspace.html#${encodeURIComponent(home)}`);
   } catch (error) {
     showNotice(error instanceof TypeError ? 'Could not reach the server. Check your connection and try again.' : error.message);
   } finally {
@@ -130,7 +131,8 @@ form.addEventListener('submit', async event => {
 
 fetch('/api/auth/me').then(async response => {
   if (!response.ok) return;
-  window.location.replace('/workspace.html#%2Fdashboard.html');
+  const data=await response.json(),home=['INSTITUTION_ADMIN','DEPARTMENT_HEAD','LAB_TECHNICIAN','LAB_MANAGER'].includes(data.user?.role)?'/access-center.html':'/dashboard.html';
+  window.location.replace(`/workspace.html#${encodeURIComponent(home)}`);
 }).catch(() => {});
 
 async function loadDepartments(){const id=document.querySelector('#institution-name').value,select=document.querySelector('#department-selection');select.replaceChildren(new Option('No department affiliation',''));if(!id)return;try{const response=await fetch(`/api/institutions/${id}/departments`);if(!response.ok)return;for(const department of await response.json())select.append(new Option(`${department.name} (${department.code})`,department.id));}catch{}}

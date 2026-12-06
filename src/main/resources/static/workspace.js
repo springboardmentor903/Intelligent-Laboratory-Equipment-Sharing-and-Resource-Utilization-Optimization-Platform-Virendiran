@@ -6,14 +6,15 @@
   const signOut = document.querySelector('#workspace-signout');
   const nativeHistory = window.history;
   const nativeDocument = window.document;
-  const routePaths = new Set(['/','/index.html','/dashboard.html','/bookings.html','/monitoring.html','/utilization.html','/my-waitlist.html','/approvals.html','/sharing.html','/analytics.html','/partnership.html','/admin.html','/institution-admin-login.html','/maintenance.html','/finance.html','/notifications.html','/notification-preferences.html','/profile.html','/researcher-dashboard.html','/manager-dashboard.html','/institution-dashboard.html','/department-dashboard.html','/technician-dashboard.html','/reports.html']);
-  const routeIds = {'/':'login','/index.html':'login','/dashboard.html':'catalog','/bookings.html':'bookings','/monitoring.html':'monitoring','/utilization.html':'utilization','/my-waitlist.html':'waitlist','/approvals.html':'approvals','/sharing.html':'sharing','/analytics.html':'analytics','/partnership.html':'partnership','/admin.html':'admin','/institution-admin-login.html':'institution-admin-login','/maintenance.html':'maintenance','/finance.html':'finance','/notifications.html':'notifications','/notification-preferences.html':'notification-preferences','/profile.html':'profile','/researcher-dashboard.html':'researcher-dashboard','/manager-dashboard.html':'manager-dashboard','/institution-dashboard.html':'institution-dashboard','/department-dashboard.html':'department-dashboard','/technician-dashboard.html':'technician-dashboard','/reports.html':'reports'};
+  const routePaths = new Set(['/','/index.html','/dashboard.html','/bookings.html','/monitoring.html','/utilization.html','/my-waitlist.html','/approvals.html','/sharing.html','/analytics.html','/partnership.html','/admin.html','/institution-admin-login.html','/maintenance.html','/finance.html','/notifications.html','/notification-preferences.html','/profile.html','/researcher-dashboard.html','/manager-dashboard.html','/institution-dashboard.html','/department-dashboard.html','/technician-dashboard.html','/access-center.html','/reports.html']);
+  const routeIds = {'/':'login','/index.html':'login','/dashboard.html':'catalog','/bookings.html':'bookings','/monitoring.html':'monitoring','/utilization.html':'utilization','/my-waitlist.html':'waitlist','/approvals.html':'approvals','/sharing.html':'sharing','/analytics.html':'analytics','/partnership.html':'partnership','/admin.html':'admin','/institution-admin-login.html':'institution-admin-login','/maintenance.html':'maintenance','/finance.html':'finance','/notifications.html':'notifications','/notification-preferences.html':'notification-preferences','/profile.html':'profile','/researcher-dashboard.html':'researcher-dashboard','/manager-dashboard.html':'manager-dashboard','/institution-dashboard.html':'institution-dashboard','/department-dashboard.html':'department-dashboard','/technician-dashboard.html':'technician-dashboard','/access-center.html':'access-center','/reports.html':'reports'};
   let user = null;
   let systemAdmin = false;
   let virtualUrl = new URL('/dashboard.html', location.origin);
   let revision = 0;
 
   const links = [
+    {group:'My workspace',label:'Access Center',url:'/access-center.html',roles:['INSTITUTION_ADMIN','DEPARTMENT_HEAD','LAB_TECHNICIAN','LAB_MANAGER'],system:true},
     {group:'My workspace',label:'Dashboard',url:'/researcher-dashboard.html',roles:['RESEARCHER_STUDENT']},
     {group:'My workspace',label:'Lab Manager dashboard',url:'/manager-dashboard.html',roles:['LAB_MANAGER']},
     {group:'My workspace',label:'Department Head dashboard',url:'/department-dashboard.html',roles:['DEPARTMENT_HEAD']},
@@ -78,6 +79,7 @@
     if(id==='finance')return Boolean(systemAdmin||user&&user.institutionId&&['RESEARCHER_STUDENT','DEPARTMENT_HEAD','INSTITUTION_ADMIN'].includes(user.role));
     if(id==='notifications'||id==='notification-preferences'||id==='profile')return Boolean(user);
     if(id==='researcher-dashboard')return Boolean(user&&user.role==='RESEARCHER_STUDENT');
+    if(id==='access-center')return Boolean(systemAdmin||user&&['INSTITUTION_ADMIN','DEPARTMENT_HEAD','LAB_TECHNICIAN','LAB_MANAGER'].includes(user.role));
     if(id==='manager-dashboard')return Boolean(user&&user.role==='LAB_MANAGER');
     if(id==='department-dashboard')return Boolean(user&&user.role==='DEPARTMENT_HEAD');
     if(id==='technician-dashboard')return Boolean(user&&user.role==='LAB_TECHNICIAN');
@@ -92,6 +94,7 @@
     return false;
   }
   function setNotice(text,error=false){routeMessage.textContent=text||'';routeMessage.classList.toggle('error',error);}
+  function defaultRoute(){if(systemAdmin||user&&['INSTITUTION_ADMIN','DEPARTMENT_HEAD','LAB_TECHNICIAN','LAB_MANAGER'].includes(user.role))return '/access-center.html';return user?'/dashboard.html':'/index.html';}
   function addAssets(parsed){
     for(const link of parsed.querySelectorAll('link[rel="stylesheet"][href]')){const href=new URL(link.href,location.origin).href;if(![...document.querySelectorAll('head link[data-workspace-style]')].some(x=>x.dataset.workspaceStyle===href)){const copy=document.createElement('link');copy.rel='stylesheet';copy.href=href;copy.dataset.workspaceStyle=href;document.head.append(copy);}}
     for(const style of parsed.querySelectorAll('style')){const key=style.textContent;if(![...document.querySelectorAll('head style[data-workspace-style]')].some(x=>x.dataset.workspaceStyle===key)){const copy=document.createElement('style');copy.dataset.workspaceStyle=key;copy.textContent=key;document.head.append(copy);}}
@@ -109,8 +112,8 @@
   async function navigate(value,replace=false){
     let target;try{target=new URL(value,virtualUrl);}catch{target=new URL('/dashboard.html',location.origin);}
     if(target.pathname==='/workspace.html'){const embedded=target.hash?decodeURIComponent(target.hash.slice(1)):null;if(embedded){try{target=new URL(embedded,location.origin);}catch{target=new URL('/dashboard.html',location.origin);}}else target=new URL('/dashboard.html',location.origin);}
-    if(target.pathname==='/')target.pathname=(user||systemAdmin)?'/dashboard.html':'/index.html';
-    if((target.pathname==='/'||target.pathname==='/index.html')&&(user||systemAdmin))target=new URL('/dashboard.html',location.origin);
+    if(target.pathname==='/')target=new URL(defaultRoute(),location.origin);
+    if(target.pathname==='/index.html'&&(user||systemAdmin))target=new URL(defaultRoute(),location.origin);
     if(!routePaths.has(target.pathname)){window.location.assign(target.href);return;}
     virtualUrl=target;publishRoute(replace);renderMenu();const token=++revision;const id=routeIds[target.pathname];
     await refreshIdentity();if(!routeAllowed(id)){if(!user&&!systemAdmin){virtualUrl=new URL('/index.html',location.origin);publishRoute(true);renderMenu();return navigate(virtualUrl.href,true);}host.replaceChildren();setNotice('Your account role does not have access to this page.',true);return;}
@@ -124,5 +127,5 @@
   window.addEventListener('labresource:navigate',event=>{if(event.detail)navigate(event.detail);});
   window.addEventListener('labresource:session-changed',refreshIdentity);
   signOut.addEventListener('click',async()=>{try{await window.labResourceRemovePush?.()}catch{}await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'});await fetch('/api/admin/logout',{method:'POST',credentials:'same-origin'});user=null;systemAdmin=false;window.dispatchEvent(new CustomEvent('labresource:logout'));await navigate('/index.html',true);});
-  (async()=>{await refreshIdentity();const route=decodeRoute()||(user||systemAdmin?'/dashboard.html':'/index.html');await navigate(route,true);})();
+  (async()=>{await refreshIdentity();const route=decodeRoute()||defaultRoute();await navigate(route,true);})();
 })();

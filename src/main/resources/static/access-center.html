@@ -1,0 +1,13 @@
+<link rel="stylesheet" href="/milestone3.css" />
+<style>
+  .access-group{margin:30px 0}.access-group-heading{display:flex;align-items:center;gap:10px;margin-bottom:13px}.access-group-heading>span{width:8px;height:8px;border-radius:50%;background:#91a96b}.access-group-heading h2{margin:0;color:#53645a;font-size:.92rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase}.access-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:12px}.access-card{display:grid;grid-template-columns:38px minmax(0,1fr) 18px;align-items:start;gap:13px;min-height:108px;padding:17px;background:#fff;border:1px solid #e0e6df;border-radius:14px;color:#344139;text-decoration:none;transition:border-color .16s ease,transform .16s ease,box-shadow .16s ease}.access-card:hover,.access-card:focus-visible{border-color:#91a96b;box-shadow:0 8px 22px #203a2d10;transform:translateY(-2px)}.access-number{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:#edf3e8;color:#315b47;font-size:.72rem;font-weight:800}.access-card-copy{display:grid;gap:7px}.access-card-copy strong{color:#26382f;font-size:.92rem}.access-card-copy small{color:#728078;font-size:.77rem;line-height:1.5}.access-arrow{justify-self:end;color:#66886a;font-size:1rem}.access-center .m3-message.error{color:#ad5149}@media(max-width:640px){.access-group{margin:22px 0}.access-card{min-height:96px;padding:14px}}
+</style>
+<main class="dashboard-wrap m3-dashboard access-center">
+  <div class="dashboard-kicker"><span></span> ROLE ACCESS CENTER</div>
+  <h1 id="access-title">Access Center</h1>
+  <p class="dashboard-intro" id="access-intro">Your workspace tools are loading.</p>
+  <p class="m3-message" id="access-message" role="status">Loading your available tools...</p>
+  <section class="m3-grid" id="access-summary"></section>
+  <div id="access-groups"></div>
+</main>
+<script src="/access-center.js?v=1"></script>

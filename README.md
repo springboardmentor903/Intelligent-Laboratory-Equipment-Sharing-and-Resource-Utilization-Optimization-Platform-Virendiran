@@ -34,19 +34,20 @@ The application combines a Java/Spring Boot API with a browser-based workspace s
 - **Finance:** usage charges, budgets, cost allocation, and invoices.
 - **Notifications:** in-app notifications, read status, preferences, and optional email, SMS, and browser push integrations.
 - **Dashboards and exports:** role-specific dashboards and PDF/Excel report downloads.
+- **Role Access Center:** one landing page groups each administrator, Department Head, Lab Manager, and Lab Technician's milestone tools and opens them in the shared workspace.
 
 ## Role access
 
 | Role | Main workspace capabilities |
 | --- | --- |
 | System Administrator | Platform-wide administration, institution selection, users, equipment, and analytics |
-| Institution Administrator | Institution users and departments, approvals, equipment, sharing decisions, finance, and analytics |
+| Institution Administrator | Institution-scoped access across the milestones, including user and department administration, approvals, equipment, maintenance and calibration, finance, sharing decisions, analytics, and reports |
 | Lab Manager | Booking approvals, utilization, maintenance, calibration, and technician workload |
 | Department Head | Department-scoped dashboard and analytics, bookings, waitlist, maintenance requests, and read-only department sharing requests |
 | Lab Technician | Assigned maintenance and calibration tasks, including task status and completion actions |
 | Researcher / Student | Equipment catalog, bookings, waitlist, maintenance requests, shared equipment, and personal costs |
 
-The workspace is available at `/workspace.html`. Sign in with an account assigned to the desired role; APIs also enforce role and institution/department scope.
+The workspace is available at `/workspace.html`. Institution Administrators, Department Heads, Lab Managers, Lab Technicians, and System Administrators land on a role-specific Access Center. Sign in with an account assigned to the desired role; APIs also enforce role and institution/department scope.
 
 ## Technology
 

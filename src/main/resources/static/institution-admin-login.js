@@ -14,7 +14,7 @@ institutionLoginForm.addEventListener('submit',async event=>{
       await fetch('/api/auth/logout',{method:'POST'});
       throw new Error('This sign-in is for Institution Administrator accounts. Use the regular sign-in page for other roles.');
     }
-    window.location.assign('/workspace.html#%2Fadmin.html');
+    window.location.assign('/workspace.html#%2Faccess-center.html');
   }catch(error){institutionLoginMessage.textContent=error.message||'Could not sign in. Please try again.';institutionLoginMessage.classList.add('error');}
   finally{button.disabled=false;}
 });
