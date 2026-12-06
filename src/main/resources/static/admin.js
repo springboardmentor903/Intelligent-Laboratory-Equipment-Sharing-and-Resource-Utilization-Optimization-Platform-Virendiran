@@ -36,9 +36,13 @@ function renderRequests(requests) {
     name.textContent = request.name;
     const email = document.createElement('span');
     email.textContent = request.email;
+    const scope = document.createElement('small');
+    scope.textContent = request.requestType === 'LAB_TECHNICIAN'
+      ? `Lab Technician · ${request.institution} · ${request.department}`
+      : 'Department Head account request';
     const date = document.createElement('small');
     date.textContent = `Requested ${request.createdAt}`;
-    details.append(name, email, date);
+    details.append(name, email, scope, date);
     const approve = document.createElement('button');
     approve.type = 'button';
     approve.className = 'approve-button';
@@ -46,7 +50,7 @@ function renderRequests(requests) {
     approve.addEventListener('click', async () => {
       approve.disabled = true;
       try {
-      const endpoint=currentRole==='INSTITUTION_ADMIN'?`/api/department-head-requests/${request.requestId}/approve`:`/api/admin/users/${request.id}/approve`;
+      const endpoint=currentRole==='INSTITUTION_ADMIN'&&request.requestType==='LAB_TECHNICIAN'?`/api/institution-account-requests/${request.requestId}/approve`:currentRole==='INSTITUTION_ADMIN'?`/api/department-head-requests/${request.requestId}/approve`:`/api/admin/users/${request.id}/approve`;
       const response = await fetch(endpoint, { method: 'POST' });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || 'Could not approve account.');
@@ -57,7 +61,7 @@ function renderRequests(requests) {
       }
     });
     row.append(details, approve);
-    if(currentRole==='INSTITUTION_ADMIN'){const reject=document.createElement('button');reject.type='button';reject.className='reject-button';reject.textContent='Reject request';reject.addEventListener('click',async()=>{const reason=window.prompt('Reason for rejecting this department head request:');if(!reason?.trim())return;const response=await fetch(`/api/department-head-requests/${request.requestId}/reject`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason:reason.trim()})});const result=await response.json().catch(()=>({}));if(!response.ok){setMessage(result.error||'Could not reject the request.',true);return;}await loadDashboard(`Rejected ${request.name}.`);});row.append(reject);}
+    if(currentRole==='INSTITUTION_ADMIN'){const reject=document.createElement('button');reject.type='button';reject.className='reject-button';reject.textContent='Reject request';reject.addEventListener('click',async()=>{const reason=window.prompt(`Reason for rejecting this ${request.requestType==='LAB_TECHNICIAN'?'Lab Technician':'Department Head'} request:`);if(!reason?.trim())return;const endpoint=request.requestType==='LAB_TECHNICIAN'?`/api/institution-account-requests/${request.requestId}/reject`:`/api/department-head-requests/${request.requestId}/reject`;const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason:reason.trim()})});const result=await response.json().catch(()=>({}));if(!response.ok){setMessage(result.error||'Could not reject the request.',true);return;}await loadDashboard(`Rejected ${request.name}.`);});row.append(reject);}
     requestList.append(row);
   }
 }
@@ -159,7 +163,7 @@ function renderEquipment(items) {
 async function loadDashboard(successMessage) {
   setMessage('Loading equipment and approval requests...');
   try {
-    const requestPromise=currentRole==='SYSTEM_ADMIN'?fetch('/api/admin/pending'):currentRole==='INSTITUTION_ADMIN'?fetch('/api/department-head-requests'):Promise.resolve({ok:true,json:async()=>[]});
+    const requestPromise=currentRole==='SYSTEM_ADMIN'?fetch('/api/admin/pending'):currentRole==='INSTITUTION_ADMIN'?loadInstitutionAccessRequests():Promise.resolve({ok:true,json:async()=>[]});
     const staff=currentRole==='INSTITUTION_ADMIN'||currentRole==='LAB_MANAGER';
     const [requestsResponse, equipmentResponse, bookingsResponse, activeResponse] = await Promise.all([
       requestPromise,
@@ -188,6 +192,15 @@ async function loadDashboard(successMessage) {
     await loadInstitutionOptions();
     setMessage(successMessage || `${requests.length} pending access request${requests.length === 1 ? '' : 's'} · ${bookings.length} booking approval${bookings.length === 1 ? '' : 's'} · ${equipment.length} equipment items.`);
   } catch (error) { setMessage(error.message, true); }
+}
+
+async function loadInstitutionAccessRequests(){
+  const responses=await Promise.all([fetch('/api/department-head-requests'),fetch('/api/institution-account-requests')]);
+  const payloads=await Promise.all(responses.map(response=>response.json().catch(()=>({}))));
+  const failed=responses.findIndex(response=>!response.ok);
+  if(failed>=0)return {ok:false,json:async()=>payloads[failed]};
+  const items=payloads.flatMap(payload=>payload.items||[]).sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
+  return {ok:true,json:async()=>({items})};
 }
 
 async function loadInstitutionOptions(){try{const response=await fetch('/api/institutions');if(!response.ok)return;const institutions=await response.json();for(const id of ['department-institution-admin','equipment-owner-admin','institution-admin-institution']){const select=document.getElementById(id);if(!select)continue;select.replaceChildren(new Option('Select institution',''));for(const institution of institutions)select.append(new Option(institution.name,institution.id));select.hidden=currentRole!=='SYSTEM_ADMIN'&&id!=='institution-admin-institution';}const depResponse=await fetch('/api/admin/departments');if(depResponse.ok){const depData=await depResponse.json(),select=document.querySelector('#equipment-department-admin');select.replaceChildren(new Option('No department',''));for(const dep of depData.items||[])select.append(new Option(`${dep.name} (${dep.code})`,dep.id));}}catch{}}
