@@ -25,7 +25,7 @@ function updateRegistrationRoleFields() {
   department.required = registering && isTechnician;
   document.querySelector('#department-selection-field label').textContent = isTechnician ? 'Department' : 'Department (optional)';
   document.querySelector('#department-selection-hint').hidden = !registering || !isTechnician;
-  document.querySelector('#institution-name').required = registering && (isHead || isTechnician);
+  document.querySelector('#institution-name').required = registering;
 }
 
 function setMode(next) {
@@ -105,7 +105,7 @@ form.addEventListener('submit', async event => {
   if (mode === 'register' && name.length < 2) return fieldError('name', 'Enter your name (at least 2 characters).');
   const departmentHead = mode === 'register' && role === 'DEPARTMENT_HEAD';
   const technicianRequest = mode === 'register' && role === 'LAB_TECHNICIAN';
-  if ((departmentHead || technicianRequest) && !institutionName) return fieldError('institution-name', 'Choose your institution.');
+  if (mode === 'register' && !institutionName) return fieldError('institution-name', 'Choose your institution so its administrator can review your account request.');
   if (mode === 'register' && role === 'DEPARTMENT_HEAD' && !document.querySelector('#department-name').value.trim()) return fieldError('department-name', 'Enter your department name.');
   if (mode === 'register' && role === 'DEPARTMENT_HEAD' && !document.querySelector('#department-code').value.trim()) return fieldError('department-code', 'Enter your department code.');
   if (technicianRequest && !document.querySelector('#department-selection').value) return fieldError('department-selection', 'Choose your department.');

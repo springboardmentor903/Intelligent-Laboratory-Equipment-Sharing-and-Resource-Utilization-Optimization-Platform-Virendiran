@@ -27,8 +27,8 @@ public class InstitutionAdminController {
         User actor=currentUser(session); if(!isSystemAdmin(session)&&!isInstitutionAdmin(actor))return denied();
         String term=q==null||q.isBlank()?null:"%"+q.trim()+"%";
         String scope=isSystemAdmin(session)?"":" AND u.institution_id=?";
-        try(Connection c=database.open();PreparedStatement p=c.prepareStatement("SELECT u.id,u.name,u.email,u.role,i.id AS institution_id,i.name AS institution_name,u.is_approved,u.is_active,u.department_id FROM users u LEFT JOIN institutions i ON i.id=u.institution_id WHERE (?::text IS NULL OR u.email ILIKE ? OR u.name ILIKE ?)"+scope+(isSystemAdmin(session)?"":" AND u.role NOT IN ('INSTITUTION_ADMIN','SYSTEM_ADMIN')")+" ORDER BY u.created_at DESC LIMIT 200")){
-            p.setString(1,term);p.setString(2,term);p.setString(3,term);if(!isSystemAdmin(session))p.setLong(4,actor.institutionId());java.util.List<Map<String,Object>> result=new java.util.ArrayList<>();try(ResultSet rs=p.executeQuery()){while(rs.next()){Map<String,Object> row=new java.util.LinkedHashMap<>();row.put("id",rs.getLong(1));row.put("name",rs.getString(2));row.put("email",rs.getString(3));row.put("role",rs.getString(4));row.put("institutionId",rs.getObject(5));row.put("institutionName",rs.getString(6));row.put("approved",rs.getBoolean(7));row.put("active",rs.getBoolean(8));row.put("departmentId",rs.getObject(9));result.add(row);}}return ResponseEntity.ok(Map.of("items",result));
+        try(Connection c=database.open();PreparedStatement p=c.prepareStatement("SELECT u.id,u.name,u.email,u.role,i.id AS institution_id,i.name AS institution_name,u.is_approved,u.is_active,u.department_id,d.name,u.created_at FROM users u LEFT JOIN institutions i ON i.id=u.institution_id LEFT JOIN departments d ON d.id=u.department_id WHERE (?::text IS NULL OR u.email ILIKE ? OR u.name ILIKE ?)"+scope+(isSystemAdmin(session)?"":" AND u.role NOT IN ('INSTITUTION_ADMIN','SYSTEM_ADMIN')")+" ORDER BY u.created_at DESC LIMIT 200")){
+            p.setString(1,term);p.setString(2,term);p.setString(3,term);if(!isSystemAdmin(session))p.setLong(4,actor.institutionId());java.util.List<Map<String,Object>> result=new java.util.ArrayList<>();try(ResultSet rs=p.executeQuery()){while(rs.next()){Map<String,Object> row=new java.util.LinkedHashMap<>();row.put("id",rs.getLong(1));row.put("name",rs.getString(2));row.put("email",rs.getString(3));row.put("role",rs.getString(4));row.put("institutionId",rs.getObject(5));row.put("institutionName",rs.getString(6));row.put("approved",rs.getBoolean(7));row.put("active",rs.getBoolean(8));row.put("departmentId",rs.getObject(9));row.put("departmentName",rs.getString(10));row.put("createdAt",rs.getObject(11).toString());result.add(row);}}return ResponseEntity.ok(Map.of("items",result));
         }catch(SQLException e){throw new IllegalStateException("Could not load accounts for system administration.",e);}
     }
 
@@ -74,6 +74,21 @@ public class InstitutionAdminController {
                 return ResponseEntity.ok(Map.of("status","APPROVED","userId",rs.getLong(1),"name",rs.getString(2),"email",rs.getString(3),"role",rs.getString(4)));
             }
         }catch(SQLException e){throw new IllegalStateException("Could not approve the institution account.",e);}
+    }
+
+    @PostMapping("/institution-users/{userId}/reject")
+    public ResponseEntity<?> rejectInstitutionUser(@PathVariable long userId,@RequestBody(required=false) Map<String,String> body,HttpSession session) {
+        User actor=currentUser(session);
+        if(!isInstitutionAdmin(actor))return denied();
+        String reason=body==null?"":Objects.toString(body.get("reason"),"").trim();
+        if(userId<1||reason.isBlank()||reason.length()>1000)return ResponseEntity.badRequest().body(Map.of("error","A valid user and a rejection reason of up to 1,000 characters are required."));
+        try(Connection c=database.open();PreparedStatement p=c.prepareStatement("UPDATE users SET is_active=FALSE,approval_rejection_reason=?,approval_reviewed_at=CURRENT_TIMESTAMP,approval_reviewed_by=? WHERE id=? AND institution_id=? AND role IN ('RESEARCHER_STUDENT','LAB_TECHNICIAN') AND is_approved=FALSE AND is_active=TRUE RETURNING id,name,email,role")){
+            p.setString(1,reason);p.setLong(2,actor.id());p.setLong(3,userId);p.setLong(4,actor.institutionId());
+            try(ResultSet rs=p.executeQuery()){
+                if(!rs.next())return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error","No pending researcher or Lab Technician account was found in your institution."));
+                return ResponseEntity.ok(Map.of("status","REJECTED","userId",rs.getLong(1),"name",rs.getString(2),"email",rs.getString(3),"role",rs.getString(4)));
+            }
+        }catch(SQLException e){throw new IllegalStateException("Could not reject the institution account.",e);}
     }
 
     @PutMapping("/instruments/{equipmentId}/owner")

@@ -38,10 +38,10 @@ public class UserRepository {
         catch(SQLException e){throw new IllegalStateException("Could not refresh the signed-in account.",e);}
     }
 
-    public User insert(String name, String email, String passwordHash, String salt, Long institutionId, Long departmentId, String phone, String role) throws SQLException {
+    public User insert(String name, String email, String passwordHash, String salt, Long institutionId, Long departmentId, String phone, String role, boolean approved) throws SQLException {
         try (Connection connection = database.open();
              PreparedStatement statement = connection.prepareStatement(
-                 "INSERT INTO users (name, email, password_hash, password_salt, institution_id, department_id, phone, role, is_approved, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, TRUE, TRUE) RETURNING id")) {
+                 "INSERT INTO users (name, email, password_hash, password_salt, institution_id, department_id, phone, role, is_approved, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE) RETURNING id")) {
             statement.setString(1, name);
             statement.setString(2, email);
             statement.setString(3, passwordHash);
@@ -50,6 +50,7 @@ public class UserRepository {
             if (departmentId == null) statement.setNull(6, java.sql.Types.BIGINT); else statement.setLong(6, departmentId);
             statement.setString(7, phone);
             statement.setString(8, role);
+            statement.setBoolean(9, approved);
             try (ResultSet result = statement.executeQuery()) {
                 if (!result.next()) throw new SQLException("PostgreSQL did not return the inserted user id.");
                 return new User(result.getLong(1), name, email, institutionId, null, role);

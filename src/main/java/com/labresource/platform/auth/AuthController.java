@@ -24,7 +24,9 @@ public class AuthController {
     public ResponseEntity<AuthRequests.RegistrationResponse> register(@RequestBody(required = false) AuthRequests.Register request) {
         User user = authService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(new AuthRequests.RegistrationResponse(
-            user, "active", "Your researcher/student account is ready. Sign in to continue."));
+            user, "pending", user.institutionId()==null
+                ? "Your account request was sent to the System Administrator for approval."
+                : "Your account request was sent to your Institution Administrator for approval."));
     }
 
     @PostMapping("/login")

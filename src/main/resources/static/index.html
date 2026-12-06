@@ -45,7 +45,7 @@
           <form id="auth-form" novalidate>
             <div class="field" id="name-field" hidden><label for="name">Your name</label><div class="input-wrap"><span class="input-icon"><svg viewBox="0 0 20 20"><circle cx="10" cy="6.5" r="3"/><path d="M4 17c.4-3 2.4-4.5 6-4.5s5.6 1.5 6 4.5"/></svg></span><input id="name" name="name" autocomplete="name" placeholder="e.g. Alex Morgan" minlength="2" maxlength="80" /></div><span class="field-error" id="name-error"></span></div>
             <div class="field" id="phone-field" hidden><label for="phone">Phone (optional)</label><div class="input-wrap"><input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="40" placeholder="Contact number" /></div></div>
-            <div class="field" id="institution-field" hidden><label for="institution-name">College or institution</label><div class="input-wrap"><select id="institution-name" name="institutionId"><option value="">No institution affiliation</option></select></div><span class="field-hint">Choose from the institution directory.</span><span class="field-error" id="institution-name-error"></span></div>
+            <div class="field" id="institution-field" hidden><label for="institution-name">College or institution</label><div class="input-wrap"><select id="institution-name" name="institutionId"><option value="">Select institution</option></select></div><span class="field-hint">Choose your institution so its administrator can review your account request.</span><span class="field-error" id="institution-name-error"></span></div>
             <div class="field" id="role-field" hidden><label for="account-role">Your role</label><div class="input-wrap"><select id="account-role" name="role"><option value="RESEARCHER_STUDENT">Researcher / Student</option><option value="DEPARTMENT_HEAD">Department Head</option><option value="LAB_TECHNICIAN">Lab Technician</option></select></div></div>
             <div class="field" id="department-selection-field" hidden><label for="department-selection">Department (optional)</label><div class="input-wrap"><select id="department-selection"><option value="">No department affiliation</option></select></div><span class="field-hint" id="department-selection-hint" hidden>Choose your lab department. An Institution Administrator must approve Lab Technician accounts.</span><span class="field-error" id="department-selection-error"></span></div>
             <div class="field" id="department-fields" hidden><label for="department-name">Department name</label><div class="input-wrap"><input id="department-name" maxlength="120" placeholder="e.g. Biotechnology" /></div><label for="department-code">Department code</label><div class="input-wrap"><input id="department-code" maxlength="40" placeholder="e.g. BIO" /></div><span class="field-hint">A department administrator will review this request.</span></div>
@@ -61,6 +61,6 @@
         <div class="auth-footer"><span>Made for people who make discoveries.</span><span class="footer-mark">LAB RESOURCE <b>·</b> 2026</span></div>
       </section>
     </main>
-    <script src="/app.js?v=5" defer></script>
+    <script src="/app.js?v=7" defer></script>
   </body>
 </html>

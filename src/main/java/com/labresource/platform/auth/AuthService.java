@@ -37,6 +37,7 @@ public class AuthService {
         if (password.length() < 8 || password.length() > 128) throw new AuthException(400, "Password must be at least 8 characters.");
         if(phone!=null&&phone.length()>40)throw new AuthException(400,"Phone number must be 40 characters or fewer.");
         if (!java.util.Set.of("RESEARCHER", "STUDENT", "RESEARCHER_STUDENT").contains(requestedRole)) throw new AuthException(400, "Public registration creates Researcher/Student accounts only. Admin roles require an approval workflow.");
+        if(institutionId==null&&institutionName.isBlank())throw new AuthException(400,"Choose your institution so its administrator can review your account request.");
         if (institutionName.length() > 160) throw new AuthException(400, "Institution name must be 160 characters or fewer.");
         if (institutionId != null && !institutionName.isBlank()) throw new AuthException(400, "Choose one institution.");
         if (institutionId != null && (institutionId < 1 || !users.institutionExists(institutionId))) throw new AuthException(400, "Choose a valid institution.");
@@ -45,8 +46,8 @@ public class AuthService {
         if (users.findByEmail(email).isPresent()) throw new AuthException(409, "An account with that email already exists.");
         String salt = passwordHasher.newSalt();
         try {
-            User created = users.insert(name, email, passwordHasher.hash(password, salt), salt, institutionId, departmentId, phone, role);
-            log.info("NEW_USER_DETECTED user_id={} name=\"{}\" email={} role={} access=ACTIVE database=PostgreSQL", created.id(), created.name(), created.email(),created.role());
+            User created = users.insert(name, email, passwordHasher.hash(password, salt), salt, institutionId, departmentId, phone, role, false);
+            log.info("NEW_USER_DETECTED user_id={} name=\"{}\" email={} role={} access=PENDING_APPROVAL database=PostgreSQL", created.id(), created.name(), created.email(),created.role());
             return created;
         } catch (SQLException exception) {
             if ("23505".equals(exception.getSQLState())) throw new AuthException(409, "An account with that email already exists.");
@@ -67,7 +68,7 @@ public class AuthService {
         if(users.findByEmail(email).isPresent())throw new AuthException(409,"An account with that email already exists.");
         String salt=passwordHasher.newSalt();
         try{
-            User created=users.insert(name,email,passwordHasher.hash(password,salt),salt,institutionId,null,null,"INSTITUTION_ADMIN");
+            User created=users.insert(name,email,passwordHasher.hash(password,salt),salt,institutionId,null,null,"INSTITUTION_ADMIN",true);
             log.info("INSTITUTION_ADMIN_CREATED user_id={} email={} institution_id={}",created.id(),created.email(),institutionId);
             return created;
         }catch(SQLException exception){
