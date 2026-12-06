@@ -1,6 +1,5 @@
 package com.labresource.platform.auth;
 
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -15,7 +14,7 @@ public class FaviconController {
         </svg>
         """;
 
-    @GetMapping(value = "/favicon.ico", produces = MediaType.IMAGE_SVG_XML_VALUE)
+    @GetMapping(value = "/favicon.ico", produces = "image/svg+xml")
     public ResponseEntity<String> favicon() {
         return ResponseEntity.ok().header("Cache-Control", "public, max-age=86400").body(ICON);
     }
