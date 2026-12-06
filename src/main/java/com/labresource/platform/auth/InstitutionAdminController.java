@@ -62,6 +62,20 @@ public class InstitutionAdminController {
         }catch(SQLException e){if("23503".equals(e.getSQLState()))return ResponseEntity.badRequest().body(Map.of("error","Institution not found."));throw new IllegalStateException("Could not assign institutional role.",e);}
     }
 
+    @PostMapping("/institution-users/{userId}/approve")
+    public ResponseEntity<?> approveInstitutionUser(@PathVariable long userId,HttpSession session) {
+        User actor=currentUser(session);
+        if(!isInstitutionAdmin(actor))return denied();
+        if(userId<1)return ResponseEntity.badRequest().body(Map.of("error","A valid user account is required."));
+        try(Connection c=database.open();PreparedStatement p=c.prepareStatement("UPDATE users SET is_approved=TRUE,is_active=TRUE,approval_rejection_reason=NULL,approval_reviewed_at=CURRENT_TIMESTAMP,approval_reviewed_by=? WHERE id=? AND institution_id=? AND role IN ('RESEARCHER_STUDENT','LAB_TECHNICIAN') AND is_approved=FALSE AND is_active=TRUE RETURNING id,name,email,role")){
+            p.setLong(1,actor.id());p.setLong(2,userId);p.setLong(3,actor.institutionId());
+            try(ResultSet rs=p.executeQuery()){
+                if(!rs.next())return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error","No pending researcher or Lab Technician account was found in your institution."));
+                return ResponseEntity.ok(Map.of("status","APPROVED","userId",rs.getLong(1),"name",rs.getString(2),"email",rs.getString(3),"role",rs.getString(4)));
+            }
+        }catch(SQLException e){throw new IllegalStateException("Could not approve the institution account.",e);}
+    }
+
     @PutMapping("/instruments/{equipmentId}/owner")
     public ResponseEntity<?> setEquipmentOwner(@PathVariable long equipmentId,@RequestBody(required=false) EquipmentOwnerBody body,HttpSession session) {
         if(!isSystemAdmin(session))return denied();
